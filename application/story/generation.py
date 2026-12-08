@@ -23,13 +23,8 @@ import uuid
 
 import yaml
 
-from ai.llm.template.core import TemplateContext
-from ai.llm.template.integrations.localization import resolve_template_locale
-from ai.llm.template.story import (
-    STORY_AUTHOR_SPEC,
-    StoryRequestContext,
-    build_story_author_user_section,
-)
+from ai.llm.template.story import build_story_author_user_section
+from application.story.author_messages import story_author_messages
 from config.feature_flags import FeatureFlag, FeatureFlagConfigManager
 from config.llm_defaults import resolve_llm_api_credentials, resolve_llm_factory_kwargs
 from core.story import (
@@ -149,19 +144,7 @@ class ConfigStoryAuthorModel:
                 "generation.model_not_configured",
                 "story author LLM adapter is missing",
             )
-        locale = resolve_template_locale(self.config_manager)
-        prompt = STORY_AUTHOR_SPEC.render_user(
-            StoryRequestContext(request, locale=locale)
-        )
-        messages = [
-            {
-                "role": "system",
-                "content": STORY_AUTHOR_SPEC.render_system(
-                    TemplateContext(locale=locale)
-                ),
-            },
-            {"role": "user", "content": prompt},
-        ]
+        messages = story_author_messages(request, self.config_manager)
         chat_kwargs: dict[str, Any] = {}
         if type(adapter).__name__ in _NATIVE_JSON_ADAPTERS:
             chat_kwargs["response_format"] = {"type": "json_object"}
@@ -1334,7 +1317,7 @@ def _create_story_generation_service(state: Any) -> StoryGenerationService:
     service = StoryGenerationService(
         flags,
         repository,
-        ConfigStoryAuthorModel(flags, author_source),
+        getattr(state, "story_author_model", None) or ConfigStoryAuthorModel(flags, author_source),
     )
     state.story_generation_service = service
     return service

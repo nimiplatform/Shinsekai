@@ -58,6 +58,7 @@ class BridgeState:
     plugin_load_error: str = ""
     plugin_load_started_at: float = 0.0
     plugin_load_completed_at: float = 0.0
+    story_author_model: Any = None
     story_session: Any = None
     story_cast_service: Any = field(default=None, kw_only=True)
     story_import_tokens: Any = field(default=None, kw_only=True)
