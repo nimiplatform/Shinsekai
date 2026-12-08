@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
+import { ensureNimiShellMounted } from "@nimiplatform/app-shell/runtime";
 import { NovelTheaterWizardPage } from "./features/novel-theater/NovelTheaterWizardPage";
 import { StoryGeneratorPage } from "./features/story-generator/StoryGeneratorPage";
 import { AppRootProviders } from "./app/providers/AppProviders";
@@ -24,6 +25,10 @@ function Workspace() {
   const [tab, setTab] = useState<"novel" | "story">("novel");
   return (
     <main className="page">
+      <header style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
+        {React.createElement("nimi-model-pill", { "slot-id": "main" })}
+        {React.createElement("nimi-status-pill", { variant: "pill", align: "end" })}
+      </header>
       <SegmentedTabs
         ariaLabel="Shinsekai"
         idPrefix="nimi-project"
@@ -44,6 +49,7 @@ function Workspace() {
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 if (!window.shinsekaiDesktop) throw new Error("Shinsekai desktop host is required");
+ensureNimiShellMounted(document);
 window.shinsekaiDesktop
   .project()
   .then(({ url, token }) => {
