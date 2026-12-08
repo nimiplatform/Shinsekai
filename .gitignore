@@ -106,3 +106,4 @@ frontend/pnpm-workspace.yaml
 
 /dist-web
 /dist-electron
+/dist-electron-package/

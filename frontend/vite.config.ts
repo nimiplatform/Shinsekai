@@ -13,8 +13,9 @@ function modulePath(path: string) {
   return new URL(path, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const isMobile = mode === "mobile";
+  const isNimiDesktopBuild = command === "build" && mode === "nimi-desktop";
   return {
     ...(isMobile
       ? {
@@ -24,7 +25,9 @@ export default defineConfig(({ mode }) => {
             "import.meta.env.VITE_SHINSEKAI_STANDALONE": JSON.stringify("true"),
           },
         }
-      : {}),
+      : isNimiDesktopBuild
+        ? { base: "./" }
+        : {}),
     plugins: [
       react(),
       ...(mode === "nimi-desktop"

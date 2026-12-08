@@ -15,6 +15,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electron/packager": "20.3.0",
     "electron": "45.4.1",
     "esbuild": "0.28.2",
     "@nimiplatform/app-tools": "^0.16.0-rc.37",
@@ -34,6 +35,7 @@
     "dev": "nimi-app dev --shell electron",
     "dev:renderer": "pnpm --dir frontend exec vite --mode nimi-desktop --host 127.0.0.1 --port 1627 --strictPort",
     "build:electron": "node scripts/build-nimi-host.mjs",
+    "build:electron:production": "pnpm run build && node scripts/package-electron-production.mjs",
     "build": "pnpm run typecheck && pnpm --dir frontend exec vite build --mode nimi-desktop && pnpm run build:electron",
     "test:app": "node --test test/nimi-library.test.mjs && pnpm --dir frontend run test",
     "postinstall": "install-electron --no",

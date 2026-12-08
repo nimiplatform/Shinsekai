@@ -355,6 +355,10 @@ test('manifest, host, and web remove legacy integration dual-track and align tun
   assert.equal(manifest.build.targets.web.payload_path, 'dist-web');
   assert.equal(manifest.build.targets.web.runtime_entry, 'payload/index.html');
   assert.equal(
+    manifest.build.targets['windows-x86_64'].build_command,
+    'pnpm run build:electron:production',
+  );
+  assert.equal(
     manifest.build.targets['windows-x86_64'].payload_path,
     'dist-electron-package/shinsekai-desktop-win32-x64',
   );
@@ -362,6 +366,7 @@ test('manifest, host, and web remove legacy integration dual-track and align tun
     manifest.build.targets['windows-x86_64'].runtime_entry,
     'payload/shinsekai-desktop.exe',
   );
+  assert.equal(existsSync(path.join(repoRoot, 'scripts', 'package-electron-production.mjs')), true);
 
   assert.equal(existsSync(path.join(repoRoot, 'src-electron', 'library-provider.ts')), false);
   assert.equal(existsSync(path.join(repoRoot, 'library-contract.ts')), false);
