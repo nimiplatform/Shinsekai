@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { copyFile, cp, mkdir, mkdtemp, open, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { packager } from '@electron/packager';
 import { build } from 'esbuild';
@@ -9,6 +11,28 @@ import { build } from 'esbuild';
 const APP_EXECUTABLE_NAME = 'shinsekai-desktop';
 const APP_PRODUCT_NAME = 'Shinsekai';
 const APP_BUNDLE_ID = 'ai.nimi.apps.io.github.nimiplatform.shinsekai';
+const BACKEND_SOURCE_DIRS = [
+  'ai',
+  'application',
+  'config',
+  'core',
+  'frontend_bridge_core',
+  'i18n',
+  'plugin_system',
+  'sdk',
+  'tools',
+];
+const BACKEND_RUNTIME_DISTRIBUTIONS = [
+  'pyyaml',
+  'pydantic',
+  'requests',
+  'packaging',
+  'filelock',
+  'numpy',
+  'pypdf',
+  'Pillow',
+  'opencc-python-reimplemented',
+];
 
 function resolveWindowsResourceVersion(appVersion) {
   const semverPattern =
@@ -181,6 +205,8 @@ try {
     force: false,
   });
   await mkdir(packagerTempRoot, { recursive: true });
+  const backendStageRoot = path.join(stagingRoot, 'backend');
+  await stagePythonBackend(appRoot, backendStageRoot);
 
   const packagePaths = await packager({
     dir: productionSourceRoot,
@@ -197,7 +223,7 @@ try {
     overwrite: false,
     asar: { unpack: '*.{node,dylib,dll}' },
     icon: path.join(iconsDir, MACOS_BUILD ? 'icon.icns' : 'icon.ico'),
-    ...(MACOS_BUILD ? { extraResource: [path.join(stagingRoot, 'nimi-native')] } : {}),
+    extraResource: [backendStageRoot, ...(MACOS_BUILD ? [path.join(stagingRoot, 'nimi-native')] : [])],
     prune: false,
     quiet: true,
     derefSymlinks: true,
@@ -257,12 +283,268 @@ try {
     ? path.join(expectedPackageRoot, `${APP_EXECUTABLE_NAME}.app`, 'Contents', 'Resources')
     : path.join(expectedPackageRoot, 'resources');
   await assertCleanAppBundle(resourcesRoot);
+  await assertPackagedBackendSmoke(resourcesRoot, stagingRoot);
   packageCompleted = true;
   process.stdout.write(`[nimi-app] Electron production package: ${expectedPackageRoot}\n`);
 } finally {
   const cleanupTasks = [rm(stagingRoot, { recursive: true, force: true })];
   if (!packageCompleted) cleanupTasks.push(rm(outputRoot, { recursive: true, force: true }));
   await Promise.all(cleanupTasks);
+}
+
+async function stagePythonBackend(repoRoot, backendDestination) {
+  const sourceVenvPython = path.join(
+    repoRoot,
+    '.venv',
+    MACOS_BUILD ? 'bin/python' : 'Scripts/python.exe',
+  );
+  if (!existsSync(sourceVenvPython)) {
+    throw new Error(
+      `Electron production packaging requires a prepared Python .venv at ${sourceVenvPython}.`,
+    );
+  }
+  const bridgeEntry = path.join(repoRoot, 'frontend_bridge_core', 'nimi_desktop.py');
+  if (!existsSync(bridgeEntry)) {
+    throw new Error(`Missing Shinsekai Python backend entry: ${bridgeEntry}`);
+  }
+  for (const dirName of BACKEND_SOURCE_DIRS) {
+    const sourceDir = path.join(repoRoot, dirName);
+    if (!existsSync(sourceDir)) {
+      throw new Error(`Missing required Shinsekai Python backend directory: ${sourceDir}`);
+    }
+  }
+
+  await mkdir(backendDestination, { recursive: true });
+  for (const dirName of BACKEND_SOURCE_DIRS) {
+    await cp(path.join(repoRoot, dirName), path.join(backendDestination, dirName), {
+      recursive: true,
+      force: false,
+      filter: (src) => {
+        const base = path.basename(src);
+        return (
+          base !== '__pycache__' &&
+          base !== '.pytest_cache' &&
+          !base.endsWith('.pyc') &&
+          !base.endsWith('.pyo')
+        );
+      },
+    });
+  }
+  const versionFile = path.join(repoRoot, 'VERSION');
+  if (existsSync(versionFile)) {
+    await copyFile(versionFile, path.join(backendDestination, 'VERSION'));
+  }
+
+  const pythonDestination = path.join(backendDestination, 'python');
+  const stageScript = `
+import importlib.metadata as md, pathlib, re, shutil, sys, sysconfig
+
+dest = pathlib.Path(sys.argv[1])
+roots = sys.argv[2:]
+base_prefix = pathlib.Path(sys.base_prefix).resolve()
+if not base_prefix.is_dir():
+    raise SystemExit(f"Missing base Python installation: {base_prefix}")
+
+skip_top = {"tcl", "include", "libs", "Scripts", "share", "__pycache__"}
+skip_lib = {"test", "idlelib", "tkinter", "turtledemo", "ensurepip", "lib2to3", "__pycache__"}
+
+def copy_base(src_root: pathlib.Path, dst_root: pathlib.Path) -> None:
+    dst_root.mkdir(parents=True, exist_ok=True)
+    for item in src_root.rglob("*"):
+        rel = item.relative_to(src_root)
+        if any(part == "__pycache__" for part in rel.parts):
+            continue
+        if rel.parts[0] in skip_top:
+            continue
+        if len(rel.parts) >= 2 and rel.parts[0].lower() == "lib":
+            if rel.parts[1] in skip_lib:
+                continue
+            if len(rel.parts) >= 3 and rel.parts[2] in skip_lib:
+                continue
+        if rel.name == "pyvenv.cfg" or rel.suffix in {".pyc", ".pyo"}:
+            continue
+        target = dst_root / rel
+        if item.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+        elif item.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, target)
+
+copy_base(base_prefix, dest)
+
+norm = lambda s: re.sub(r"[-_.]+", "-", s).lower()
+all_dists = {norm(d.metadata["Name"]): d for d in md.distributions() if d.metadata and d.metadata["Name"]}
+visited = {}
+queue = [norm(r) for r in roots]
+missing = []
+while queue:
+    name = queue.pop(0)
+    if name in visited:
+        continue
+    dist = all_dists.get(name)
+    if dist is None:
+        missing.append(name)
+        continue
+    visited[name] = dist
+    for req in (dist.requires or []):
+        if "extra ==" in req or "extra==" in req:
+            continue
+        dep = re.split(r"[ ;<>!=~\\[@]", req.strip(), maxsplit=1)[0]
+        if dep:
+            dep_norm = norm(dep)
+            if dep_norm not in visited:
+                queue.append(dep_norm)
+if missing:
+    raise SystemExit(f"Missing required Shinsekai Python distributions in .venv: {', '.join(missing)}")
+
+src_purelib = pathlib.Path(sysconfig.get_path("purelib")).resolve()
+if sys.platform == "win32":
+    dst_site = dest / "Lib" / "site-packages"
+else:
+    dst_site = dest / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages"
+dst_site.mkdir(parents=True, exist_ok=True)
+
+for dist in visited.values():
+    for rel_file in (dist.files or []):
+        if ".." in rel_file.parts or "__pycache__" in rel_file.parts:
+            continue
+        if rel_file.suffix in {".pyc", ".pyo"}:
+            continue
+        src_file = src_purelib / rel_file
+        if not src_file.is_file():
+            continue
+        dst_file = dst_site / rel_file
+        dst_file.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_file, dst_file)
+`;
+
+  await new Promise((resolve, reject) => {
+    const child = spawn(
+      sourceVenvPython,
+      ['-c', stageScript, pythonDestination, ...BACKEND_RUNTIME_DISTRIBUTIONS],
+      { cwd: repoRoot, stdio: 'inherit', windowsHide: true },
+    );
+    child.once('error', reject);
+    child.once('exit', (code, signal) => {
+      if (code === 0) resolve();
+      else {
+        reject(
+          new Error(
+            `Failed to stage self-contained Python runtime (${signal || `exit ${String(code)}`}).`,
+          ),
+        );
+      }
+    });
+  });
+
+  const stagedPython = path.join(
+    pythonDestination,
+    MACOS_BUILD ? 'bin/python3' : 'python.exe',
+  );
+  if (!existsSync(stagedPython)) {
+    throw new Error(`Staged Python executable is missing: ${stagedPython}`);
+  }
+}
+
+async function assertPackagedBackendSmoke(resourcesRoot, stagingRoot) {
+  const backendRoot = path.join(resourcesRoot, 'backend');
+  const packagedPython = path.join(
+    backendRoot,
+    'python',
+    MACOS_BUILD ? 'bin/python3' : 'python.exe',
+  );
+  const packagedEntry = path.join(backendRoot, 'frontend_bridge_core', 'nimi_desktop.py');
+  await realpath(packagedPython);
+  await realpath(packagedEntry);
+  if (existsSync(path.join(backendRoot, 'python', 'pyvenv.cfg'))) {
+    throw new Error('Packaged Python runtime must not contain a host-bound pyvenv.cfg.');
+  }
+
+  const smokeProjectRoot = await mkdtemp(path.join(stagingRoot, 'backend-smoke-'));
+  const env = {
+    PYTHONUTF8: '1',
+    PYTHONIOENCODING: 'utf-8',
+    PYTHONUNBUFFERED: '1',
+    PYTHONNOUSERSITE: '1',
+    SHINSEKAI_PROJECT_ROOT: smokeProjectRoot,
+  };
+  for (const key of ['SystemRoot', 'PATH', 'TEMP', 'TMP']) {
+    if (process.env[key]) env[key] = process.env[key];
+  }
+
+  const child = spawn(
+    packagedPython,
+    ['-m', 'frontend_bridge_core.nimi_desktop', String(process.pid)],
+    { cwd: backendRoot, env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] },
+  );
+  let stderr = '';
+  child.stderr.on('data', (chunk) => {
+    stderr = (stderr + chunk.toString('utf8')).slice(-8000);
+  });
+  const lines = createInterface({ input: child.stdout });
+  try {
+    const ready = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`Packaged Shinsekai backend timed out waiting for ready.\n${stderr}`));
+      }, 20_000);
+      const cleanup = () => clearTimeout(timer);
+      child.once('error', (err) => {
+        cleanup();
+        reject(err);
+      });
+      child.once('exit', (code, signal) => {
+        cleanup();
+        reject(
+          new Error(
+            `Packaged Shinsekai backend exited prematurely (${signal || code}).\n${stderr}`,
+          ),
+        );
+      });
+      lines.on('line', (line) => {
+        try {
+          const parsed = JSON.parse(line);
+          if (parsed?.op === 'ready' && Number.isInteger(parsed.port) && parsed.token) {
+            cleanup();
+            resolve(parsed);
+          }
+        } catch {
+          // ignore non-JSON diagnostic lines
+        }
+      });
+    });
+
+    const response = await fetch(`http://127.0.0.1:${ready.port}/api/novel/documents`, {
+      headers: { 'X-Shinsekai-Bridge-Token': ready.token },
+    });
+    if (!response.ok) {
+      throw new Error(
+        `Packaged Shinsekai backend /api/novel/documents returned HTTP ${response.status}.`,
+      );
+    }
+    const payload = await response.json();
+    if (!Array.isArray(payload?.documents)) {
+      throw new Error('Packaged Shinsekai backend returned invalid /api/novel/documents payload.');
+    }
+  } finally {
+    lines.close();
+    if (!child.stdin.destroyed) child.stdin.end();
+    await new Promise((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        resolve();
+        return;
+      }
+      const killTimer = setTimeout(() => {
+        try {
+          child.kill();
+        } catch {}
+      }, 2000);
+      child.once('exit', () => {
+        clearTimeout(killTimer);
+        resolve();
+      });
+    });
+    await rm(smokeProjectRoot, { recursive: true, force: true });
+  }
 }
 
 async function verifyNodeSyntax(scriptPath) {

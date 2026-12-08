@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import path from 'node:path';
 
@@ -12,15 +13,38 @@ const WORKER_KILL_GRACE_MS = 500;
 
 /**
  * @param {string} root
+ * @returns {string}
+ */
+export function resolveProjectPythonExecutable(root) {
+  if (process.env.SHINSEKAI_PYTHON) return process.env.SHINSEKAI_PYTHON;
+  const bundled = path.join(
+    root,
+    'python',
+    process.platform === 'win32' ? 'python.exe' : 'bin/python3',
+  );
+  if (existsSync(bundled)) return bundled;
+  return path.join(
+    root,
+    '.venv',
+    process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
+  );
+}
+
+/**
+ * @param {string} root
  * @param {() => { ai: { scenario: { execute: Function } } } | undefined} getServices
+ * @param {{ defaultProjectRoot?: string }} [options]
  * @returns {ProjectHandle}
  */
-export function startProject(root, getServices) {
-  const executable =
-    process.env.SHINSEKAI_PYTHON ||
-    path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
+export function startProject(root, getServices, options) {
+  const executable = resolveProjectPythonExecutable(root);
   /** @type {Record<string, string>} */
-  const env = { PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' };
+  const env = {
+    PYTHONUTF8: '1',
+    PYTHONIOENCODING: 'utf-8',
+    PYTHONUNBUFFERED: '1',
+    PYTHONNOUSERSITE: '1',
+  };
   for (const key of [
     'SystemRoot',
     'PATH',
@@ -34,6 +58,9 @@ export function startProject(root, getServices) {
     'EASYAI_PROJECT_ROOT',
   ]) {
     if (process.env[key]) env[key] = process.env[key];
+  }
+  if (!env.SHINSEKAI_PROJECT_ROOT && !env.EASYAI_PROJECT_ROOT && options?.defaultProjectRoot) {
+    env.SHINSEKAI_PROJECT_ROOT = options.defaultProjectRoot;
   }
   const child = spawn(
     executable,

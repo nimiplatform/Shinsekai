@@ -41,6 +41,9 @@ const IS_PRODUCTION_BUNDLE =
   typeof __NIMI_ELECTRON_PRODUCTION__ !== 'undefined' && __NIMI_ELECTRON_PRODUCTION__;
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(currentDir, '..');
+const backendRoot = IS_PRODUCTION_BUNDLE
+  ? path.join(process.resourcesPath, 'backend')
+  : appRoot;
 const appIconPath = path.join(
   currentDir,
   process.platform === 'win32'
@@ -51,6 +54,8 @@ const appIconPath = path.join(
 );
 if (IS_PRODUCTION_BUNDLE && !existsSync(appIconPath))
   throw new Error('Packaged App icon is missing.');
+if (IS_PRODUCTION_BUNDLE && !existsSync(path.join(backendRoot, 'frontend_bridge_core')))
+  throw new Error('Packaged Shinsekai Python backend is missing.');
 const windowIcon = existsSync(appIconPath) ? appIconPath : undefined;
 const preloadPath = path.join(currentDir, 'preload.cjs');
 const productionRendererUrl = pathToFileURL(
@@ -87,7 +92,13 @@ async function drainPendingShutdowns(): Promise<void> {
 
 function projectConnection() {
   if (quitting) return Promise.reject(new Error('Shinsekai host is quitting.'));
-  project ??= startProject(appRoot, () => services);
+  project ??= startProject(
+    backendRoot,
+    () => services,
+    IS_PRODUCTION_BUNDLE
+      ? { defaultProjectRoot: path.join(app.getPath('userData'), 'project') }
+      : undefined,
+  );
   return project.connection;
 }
 

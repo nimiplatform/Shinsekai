@@ -1,11 +1,13 @@
 import { strict as assert } from 'node:assert';
 import { once } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { resolveProjectPythonExecutable } from '../src-electron/project.mjs';
 import {
   SHINSEKAI_TUNNEL_ROUTES,
   createTunnelAuthForwarder,
@@ -378,7 +380,50 @@ test('manifest, host, and web remove legacy integration dual-track and align tun
     mainSource,
     /before-quit[\s\S]*event\.preventDefault\(\)[\s\S]*activeBridge\?\.unregister\(\)[\s\S]*\.finally\(/,
   );
+  assert.match(
+    mainSource,
+    /backendRoot\s*=\s*IS_PRODUCTION_BUNDLE[\s\S]*path\.join\(process\.resourcesPath,\s*'backend'\)/,
+  );
+  assert.match(mainSource, /startProject\(\s*backendRoot/);
+  assert.doesNotMatch(mainSource, /startProject\(\s*appRoot/);
+
+  const packagerSource = readFileSync(
+    path.join(repoRoot, 'scripts', 'package-electron-production.mjs'),
+    'utf8',
+  );
+  assert.match(packagerSource, /extraResource:\s*\[backendStageRoot/);
+  assert.match(packagerSource, /assertPackagedBackendSmoke/);
 
   const webSource = readFileSync(path.join(repoRoot, 'web', 'novel-library.tsx'), 'utf8');
   assert.doesNotMatch(webSource, /client\.integration|listCatalog|library-contract/);
+});
+
+test('resolveProjectPythonExecutable prefers bundled standalone Python over dev .venv and honors SHINSEKAI_PYTHON', () => {
+  const prevOverride = process.env.SHINSEKAI_PYTHON;
+  delete process.env.SHINSEKAI_PYTHON;
+  const tempRoot = mkdtempSync(path.join(tmpdir(), 'shinsekai-python-resolve-'));
+  try {
+    const expectedVenv = path.join(
+      tempRoot,
+      '.venv',
+      process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
+    );
+    assert.equal(resolveProjectPythonExecutable(tempRoot), expectedVenv);
+
+    const bundledExe = path.join(
+      tempRoot,
+      'python',
+      process.platform === 'win32' ? 'python.exe' : 'bin/python3',
+    );
+    mkdirSync(path.dirname(bundledExe), { recursive: true });
+    writeFileSync(bundledExe, '');
+    assert.equal(resolveProjectPythonExecutable(tempRoot), bundledExe);
+
+    process.env.SHINSEKAI_PYTHON = '/custom/python';
+    assert.equal(resolveProjectPythonExecutable(tempRoot), '/custom/python');
+  } finally {
+    if (prevOverride === undefined) delete process.env.SHINSEKAI_PYTHON;
+    else process.env.SHINSEKAI_PYTHON = prevOverride;
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
