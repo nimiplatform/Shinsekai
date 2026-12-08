@@ -1,0 +1,50 @@
+{
+  "name": "shinsekai-desktop",
+  "version": "2.7.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.7",
+  "dependencies": {
+    "@nimiplatform/sdk": "^0.24.0-rc.20",
+    "@nimiplatform/app-shell": "^0.24.0-rc.32",
+    "@nimiplatform/kit": "^0.24.0-rc.32",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "i18next": "26.7.2",
+    "lucide-react": "1.70.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "esbuild": "0.28.2",
+    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/nimi-coding": "0.7.1",
+    "typescript": "6.0.3",
+    "@types/node": "24.19.2",
+    "vite": "8.3.8",
+    "@vitejs/plugin-react": "6.2.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "yaml": "2.9.1"
+  },
+  "main": "dist-electron/main.js",
+  "author": "nimiplatform",
+  "license": "SEE LICENSE IN LICENSE",
+  "scripts": {
+    "dev": "nimi-app dev --shell electron",
+    "dev:renderer": "pnpm --dir frontend exec vite --mode nimi-desktop --host 127.0.0.1 --port 1627 --strictPort",
+    "build:electron": "node scripts/build-nimi-host.mjs",
+    "build": "pnpm run typecheck && pnpm --dir frontend exec vite build --mode nimi-desktop && pnpm run build:electron",
+    "test:app": "node --test test/nimi-library.test.mjs && pnpm --dir frontend run test",
+    "postinstall": "install-electron --no",
+    "dev:shell": "nimi-app dev",
+    "dev:electron": "nimi-app dev --shell electron",
+    "dev:web": "nimi-app dev --platform web",
+    "sync": "nimi-app sync",
+    "pack": "nimi-app pack",
+    "typecheck": "tsc -p tsconfig.electron.json && pnpm --dir frontend run lint:types",
+    "dev:web-renderer": "vite --config web/vite.config.mjs",
+    "build:web": "tsc -p web/tsconfig.json && vite build --config web/vite.config.mjs --mode web",
+    "build:web:release": "tsc -p web/tsconfig.json && vite build --config web/vite.config.mjs --mode web-release"
+  }
+}
