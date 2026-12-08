@@ -247,6 +247,40 @@ Independent of the plugin system: wire external capabilities through YAML alone 
 
 ---
 
+## Nimi Desktop development
+
+The local Electron integration uses Shinsekai commit `1166f8ac`, which includes
+[upstream v2.7.0](https://github.com/RachelForster/Shinsekai/releases/tag/v2.7.0).
+It opens Shinsekai's Novel Theater and Story Generator with the original Python
+document library, story compiler, editor and project stores. Configure the
+App's text generation model in Home for cast extraction and story authoring.
+Open the project in the original desktop host for stage playback, character
+voice checkpoints and custom ComfyUI workflows.
+
+On Windows with Python 3.12 and pnpm, from the repository root:
+
+```powershell
+py -3.12 -m venv .venv
+& .venv/Scripts/python -m pip install -r requirements-runtime-core.txt
+pnpm --dir frontend install --frozen-lockfile
+pnpm install --frozen-lockfile
+pnpm exec nimi-app dev --shell electron
+```
+
+The root workspace expects the shared local Nimi package archives listed in
+`pnpm-workspace.yaml`. Source development uses the same `data/` directory as
+the original source host. Set `SHINSEKAI_PROJECT_ROOT` to an existing project's
+absolute path to open its data. In a signed-in Home with Developer Mode on,
+use `--list-registrations` and `--resume` to reopen an existing registration.
+`pnpm run build` compiles the renderer and Electron host for local evaluation.
+
+The supervised Web development entry is `pnpm exec nimi-app dev --platform web`.
+Run the native project under the same Home account and authorize the requested
+library operations in Home. The Web entry lists novels, reads chapter titles
+and requests cast extraction for a selected document. The native project owns
+the worker, source text and files. The Web model settings and Home edit the same default AIConfig for a given Nimi account and App ID. `pnpm run build:web` compiles
+the Web renderer for the local development origin.
+
 ## License Notice
 
 Shinsekai is a source-available project licensed under the **PolyForm Strict License 1.0.0** with **Shinsekai Additional Permissions and Contribution Terms**. You may inspect, build, and modify the source code locally for personal noncommercial use and study, and maintain GitHub forks for learning, discussion, and submitting pull requests. Commercial use and redistribution (including modified copies, release builds, installers, portable bundles, standalone mirrors, or app/game store distribution) are not permitted without prior written permission. See [LICENSE](LICENSE).

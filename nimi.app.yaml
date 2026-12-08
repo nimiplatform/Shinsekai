@@ -1,0 +1,123 @@
+schema_version: 2
+app_id: io.github.nimiplatform.shinsekai
+public_slug: io-github-nimiplatform-shinsekai
+profile: standalone
+manifest_role: submitted-input
+carriers:
+  - native
+  - web
+surface_tone: auto
+access_mode: auth-required
+locales:
+  en:
+    display_name: Shinsekai
+    summary: Browse chapters and identify characters from your own novel library. Create and edit interactive scripts with multiple endings on the desktop.
+  zh:
+    display_name: Shinsekai
+    summary: 在自己的小说库里浏览章节、识别角色，或者在桌面上创作有多种结局的互动剧本。
+app_access:
+  - runtime.consume
+  - remote.tunnel
+ai_slots:
+  - slot_id: main
+    capability_contract: text.generate
+    label: Story & Cast Model
+    description: Primary text model for novel cast extraction and branching script generation.
+    required: true
+remote_access:
+  mode: pc-app-tunnel
+  routes:
+    - path: /api/novel/documents
+      methods: [GET]
+      kind: http
+    - path: /api/novel/documents/:docId
+      methods: [GET]
+      kind: http
+    - path: /api/novel/documents/:docId/extract-cast
+      methods: [POST]
+      kind: http
+storage_policy:
+  kind: app-owned-os-storage
+  os_storage_disclosure:
+    - path_pattern: "Shinsekai project/data"
+      purpose: "Imported novels, character assets and story projects"
+      expected_size_band: "Megabytes to gigabytes"
+build:
+  output_dir: dist-web
+  build_command: pnpm run build
+  test_command: pnpm run test:app
+  targets:
+    windows-x86_64:
+      build_command: pnpm run build
+      payload_path: dist-electron-package/shinsekai-desktop-win32-x64
+      runtime_entry: payload/shinsekai-desktop.exe
+    web:
+      build_command: pnpm run build:web
+      payload_path: dist-web
+      runtime_entry: payload/index.html
+metadata:
+  icon: frontend/src-tauri/icons/icon.png
+  release_notes: CHANGELOG.md
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: creative-studio
+    secondary_genres: []
+    tag_ids: [interactive-fiction, text, local-first]
+    brand:
+      accent_color: "#A84D70"
+      surface_tone: light
+    locales:
+      zh:
+        introduction_file: NIMI_APP.zh.md
+        tagline: 把小说读成角色，把故事写成分支
+        highlights:
+          - id: cast
+            title: 提取小说角色
+            description: 在网页或桌面端选择已导入的小说，从正文节选中找出角色姓名、身份和人物关系。
+            showcase_id: novel-characters
+          - id: plot
+            title: 检查不同结局的路径
+            description: 在桌面端生成剧本，打开节点图查看每场戏如何通往下一幕。
+            showcase_id: story-graph
+      en:
+        tagline: Discover the cast of a novel and write branching stories
+        highlights:
+          - id: cast
+            title: Discover the cast
+            description: Choose an imported novel on the web or desktop to identify characters and relationships from an excerpt.
+            showcase_id: novel-characters
+          - id: plot
+            title: Follow the paths to each ending
+            description: Generate a script on the desktop and inspect the connections between scenes in the node editor.
+            showcase_id: story-graph
+    media:
+      capsule_wide:
+        default: assets/storefront/capsule.webp
+        alt: {zh: "Shinsekai 字标与烫印猫耳剪影的书册", en: "Shinsekai wordmark next to a book embossed with its cat-eared character"}
+      hero_banner:
+        default: assets/storefront/hero.webp
+        alt: {zh: "暖光下叠放的两本书，封面印有 Shinsekai 的猫耳剪影", en: "Two books in warm light with the Shinsekai silhouette on the cover"}
+        focal_point: {x: 0.76, y: 0.53}
+      showcase:
+        - id: novel-characters
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          title: {zh: 雨后图书馆的角色, en: The cast of Rainy Library}
+          caption: {zh: 从两章虚构短篇中识别出馆员林月和邮差陈舟。, en: A two-chapter fictional story reveals Lin Yue the librarian and Chen Zhou the postman.}
+          alt: {zh: 网页展示两章目录和两条实际模型角色分析。, en: The web novel library displays two chapters and the two cast members returned by the model.}
+          default: assets/storefront/novel-characters.webp
+        - id: story-graph
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          title: {zh: 通向两种结局的节点, en: A story with two endings}
+          caption: {zh: 在原桌面节点编辑器重新打开《雨后图书馆的地图》的九个节点。, en: The desktop editor reopens the nine scenes of The Map of Rainy Library.}
+          alt: {zh: 图书馆短剧的场景卡排列在画布上，两条线通往不同结局。, en: A branching graph of scene cards in the desktop editor with two possible endings.}
+          default: assets/storefront/story-graph.webp
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:1627
+  web:
+    command: pnpm run dev:web-renderer
