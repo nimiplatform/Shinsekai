@@ -10,7 +10,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 TAURI_CONFIG = REPO_ROOT / "frontend" / "src-tauri" / "tauri.conf.json"
 INSTALLER_TEMPLATE = REPO_ROOT / "frontend" / "src-tauri" / "windows" / "installer.nsi"
 FRONTEND_LOCK = REPO_ROOT / "frontend" / "pnpm-lock.yaml"
-RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
+RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml.upstream"
 TAURI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "tauri-desktop.yml"
 MSI_MIGRATION_TEST = (
     REPO_ROOT / "frontend" / "scripts" / "test-msi-nsis-migration.ps1"

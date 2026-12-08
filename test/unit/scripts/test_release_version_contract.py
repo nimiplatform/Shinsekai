@@ -12,7 +12,7 @@ import yaml
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-WORKFLOW = REPO_ROOT / ".github/workflows/release.yml"
+WORKFLOW = REPO_ROOT / ".github/workflows/release.yml.upstream"
 
 
 def _step(job: str, name: str) -> dict:
