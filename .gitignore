@@ -98,3 +98,11 @@ node_modules/
 uv.lock
 frontend/pnpm-workspace.yaml
 /.tmp
+
+# Local Nimi development tools and scratch projects
+/node_modules/
+/.nimi/local/
+/dist-electron/
+
+/dist-web
+/dist-electron
