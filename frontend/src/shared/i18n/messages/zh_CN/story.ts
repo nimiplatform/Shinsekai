@@ -1,4 +1,5 @@
 export const storyZhCNMessages = {
+  "story.nimiStage": "在这里创作和编辑剧本。需要开演时，请在 Shinsekai 原桌面端打开同一项目。",
   "story.library.delete": "删除剧本版本",
   "story.library.deleteConfirm":
     "确定删除《{title}》的版本 {version} 及其全部关联对话和存档吗？其他版本会保留。此操作无法撤销。",

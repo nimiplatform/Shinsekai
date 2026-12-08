@@ -293,7 +293,7 @@ export function NovelTheaterWizardPage({
               {t("novel.wizard.next")}
             </Button>
             <Button
-              disabled={!activeDocId || launching}
+              disabled={Boolean(window.shinsekaiDesktop) || !activeDocId || launching}
               onClick={() => {
                 setCastRows([]);
                 void handleLaunch([]);
@@ -355,7 +355,7 @@ export function NovelTheaterWizardPage({
               {t("novel.wizard.skipCasting")}
             </Button>
             <Button
-              disabled={launching}
+              disabled={Boolean(window.shinsekaiDesktop) || launching}
               onClick={() => {
                 setCastRows([]);
                 void handleLaunch([]);
@@ -450,7 +450,7 @@ export function NovelTheaterWizardPage({
               {t("novel.wizard.back")}
             </Button>
             <Button
-              disabled={!activeDocId || launching}
+              disabled={Boolean(window.shinsekaiDesktop) || !activeDocId || launching}
               onClick={() => void handleLaunch()}
               type="button"
               variant="primary"

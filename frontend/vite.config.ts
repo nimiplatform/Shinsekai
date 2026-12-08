@@ -25,7 +25,20 @@ export default defineConfig(({ mode }) => {
           },
         }
       : {}),
-    plugins: [react()],
+    plugins: [
+      react(),
+      ...(mode === "nimi-desktop"
+        ? [
+            {
+              name: "shinsekai-nimi-entry",
+              transformIndexHtml: {
+                order: "pre" as const,
+                handler: (html: string) => html.replace("/src/main.tsx", "/src/nimi-entry.tsx"),
+              },
+            },
+          ]
+        : []),
+    ],
     resolve: {
       alias: {
         "@tanstack/react-query": modulePath("./node_modules/@tanstack/react-query"),

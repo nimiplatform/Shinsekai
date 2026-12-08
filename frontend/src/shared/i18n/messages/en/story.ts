@@ -1,6 +1,8 @@
 import type { StoryMessageKey } from "../zh_CN/story";
 
 export const storyEnMessages: Record<StoryMessageKey, string> = {
+  "story.nimiStage":
+    "Create and edit stories here. To play a performance, open the same project in the original Shinsekai desktop app.",
   "story.library.delete": "Delete story version",
   "story.library.deleteConfirm":
     "Delete version {version} of “{title}” and all its conversations and saves? Other versions will be kept. This cannot be undone.",

@@ -1,6 +1,8 @@
 import type { StoryMessageKey } from "../zh_CN/story";
 
 export const storyJaMessages: Record<StoryMessageKey, string> = {
+  "story.nimiStage":
+    "ここでは物語を作成・編集できます。上演するには、元の Shinsekai デスクトップアプリで同じプロジェクトを開いてください。",
   "story.library.delete": "シナリオのバージョンを削除",
   "story.library.deleteConfirm":
     "「{title}」のバージョン {version} と関連するすべての会話・セーブデータを削除しますか？他のバージョンは保持されます。この操作は取り消せません。",

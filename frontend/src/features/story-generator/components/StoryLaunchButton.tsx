@@ -100,7 +100,9 @@ export function StoryLaunchButton({
       <Button
         variant="primary"
         type="button"
-        disabled={disabled || !storyPath || runtimeClosing || init.initializationPending}
+        disabled={
+          Boolean(window.shinsekaiDesktop) || disabled || !storyPath || runtimeClosing || init.initializationPending
+        }
         onClick={() => void launch()}
       >
         {init.initializationPending ? t("story.launch.starting") : (label ?? t("story.launch.action"))}
