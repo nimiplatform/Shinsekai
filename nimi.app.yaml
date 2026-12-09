@@ -121,3 +121,7 @@ local_development:
     renderer_origin: http://127.0.0.1:1627
   web:
     command: pnpm run dev:web-renderer
+    local:
+      origin: https://shinsekai.localhost:4527
+      redirect_uri: https://shinsekai.localhost:4527/
+      client_id: io.github.nimiplatform.shinsekai.web.dev
