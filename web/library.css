@@ -54,12 +54,6 @@ body {
     serif;
   color: #6b3150;
 }
-.library-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
 .library h1 {
   font-family: Georgia, 'Songti SC', 'SimSun', serif;
   font-weight: 600;

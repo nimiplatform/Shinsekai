@@ -392,7 +392,9 @@ function EditorDraft({
           {saved && (
             <>
               <p role="status">{t("story.editor.saved")}</p>
-              <StoryLaunchButton storyPath={document.storyPath} label={t("story.editor.play")} />
+              {!window.shinsekaiDesktop && (
+                <StoryLaunchButton storyPath={document.storyPath} label={t("story.editor.play")} />
+              )}
             </>
           )}
         </div>

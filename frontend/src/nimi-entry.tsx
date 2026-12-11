@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";
 import { ensureNimiShellMounted } from "@nimiplatform/app-shell/runtime";
 import { NovelTheaterWizardPage } from "./features/novel-theater/NovelTheaterWizardPage";
 import { StoryGeneratorPage } from "./features/story-generator/StoryGeneratorPage";
 import { AppRootProviders } from "./app/providers/AppProviders";
+import { createHttpTransport } from "./shared/platform/httpTransport";
+import type { NovelLaunchRequest } from "./shared/platform/types";
 import { createHttpPlatform } from "./shared/platform/httpPlatform";
 import { useI18n } from "./shared/i18n";
 import { SegmentedTabs } from "./shared/ui/SegmentedTabs";
@@ -20,15 +22,13 @@ declare global {
   }
 }
 
-function Workspace() {
+type SaveNovelSession = (input: NovelLaunchRequest) => Promise<{ title: string }>;
+
+function Workspace({ saveSession }: { saveSession: SaveNovelSession }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<"novel" | "story">("novel");
   return (
     <main className="page">
-      <header style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-        {React.createElement("nimi-model-pill", { "slot-id": "main" })}
-        {React.createElement("nimi-status-pill", { variant: "pill", align: "end" })}
-      </header>
       <SegmentedTabs
         ariaLabel="Shinsekai"
         idPrefix="nimi-project"
@@ -39,9 +39,22 @@ function Workspace() {
           { id: "story", label: t("story.entry") },
         ]}
       />
-      <p className="section__description">{t("story.nimiStage")}</p>
-      <section role="tabpanel" id={`nimi-project-panel-${tab}`} aria-labelledby={`nimi-project-${tab}`}>
-        {tab === "novel" ? <NovelTheaterWizardPage /> : <StoryGeneratorPage />}
+      <section
+        role="tabpanel"
+        id="nimi-project-panel-novel"
+        aria-labelledby="nimi-project-novel"
+        hidden={tab !== "novel"}
+      >
+        <NovelTheaterWizardPage saveSession={saveSession} />
+      </section>
+      <section
+        role="tabpanel"
+        id="nimi-project-panel-story"
+        aria-labelledby="nimi-project-story"
+        hidden={tab !== "story"}
+      >
+        <p className="section__description">{t("story.nimiStage")}</p>
+        <StoryGeneratorPage />
       </section>
     </main>
   );
@@ -54,10 +67,13 @@ window.shinsekaiDesktop
   .project()
   .then(({ url, token }) => {
     window.__SHINSEKAI_IPC__ = createHttpPlatform(url, token);
+    const { requestJson } = createHttpTransport(url, token);
+    const saveSession: SaveNovelSession = (input) =>
+      requestJson("/api/novel/sessions", { method: "POST", body: JSON.stringify(input) });
     root.render(
       <AppRootProviders>
         <HashRouter>
-          <Workspace />
+          <Workspace saveSession={saveSession} />
         </HashRouter>
       </AppRootProviders>,
     );

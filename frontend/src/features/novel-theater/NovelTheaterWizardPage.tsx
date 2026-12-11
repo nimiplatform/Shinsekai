@@ -21,10 +21,12 @@ import type {
   MediaSelectionMode,
   NovelCastBindingInput,
   NovelNameMode,
+  NovelLaunchRequest,
 } from "../../shared/platform/types";
 import { Button, IconButton, Select, TextInput } from "../../shared/ui";
 import type { ChatInitializationService } from "../chat-startup/useChatInitialization";
 import { useMobileAccessPreference } from "../mobile-access/useMobileAccessPreference";
+import { ProjectCharacterDialog } from "../character-editor/ProjectCharacterDialog";
 import { CastMappingTable, candidatesToCastRows, rowsToCastBindings, type CastMappingRow } from "./CastMappingTable";
 import { NovelNameModeField, hasDuplicateCastTargets } from "./NovelNameModeField";
 import "./NovelTheaterWizardPage.css";
@@ -36,10 +38,12 @@ export function NovelTheaterWizardPage({
   initializationService,
   onLaunchStarted,
   onLaunched,
+  saveSession,
 }: {
   conversationTitle?: string;
   initializationService?: ChatInitializationService;
   onLaunchStarted?: () => void;
+  saveSession?: (input: NovelLaunchRequest) => Promise<{ title: string }>;
   onLaunched?: (snapshot: ChatSnapshot) => Promise<void> | void;
 }) {
   const { t } = useI18n();
@@ -50,6 +54,8 @@ export function NovelTheaterWizardPage({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedDocId, setSelectedDocId] = useState("");
   const [castRows, setCastRows] = useState<CastMappingRow[]>([]);
+  const [creatingFor, setCreatingFor] = useState<number | null>(null);
+  const [savedTitle, setSavedTitle] = useState("");
   const [nameMode, setNameMode] = useState<NovelNameMode>("actor");
   const [titleOverride, setTitleOverride] = useState(conversationTitle);
   const [startChapterIndex, setStartChapterIndex] = useState(0);
@@ -81,16 +87,23 @@ export function NovelTheaterWizardPage({
   const activeDetail = docDetailQuery.data ?? selectedSummary;
   const activeChapters = activeDetail?.chapters ?? [];
 
+  const extractMutation = useMutation({ mutationFn: (docId: string) => extractNovelCast(docId) });
+
+  const selectDocument = (id: string) => {
+    extractMutation.reset();
+    setSelectedDocId(id);
+    setStartChapterIndex(0);
+    setCastRows([]);
+    setSavedTitle("");
+    setTitleOverride(conversationTitle);
+    setErrorText("");
+  };
+
   const importMutation = useMutation({
     mutationFn: (file: File) => importNovelDocument(file),
     onSuccess(detail) {
-      setErrorText("");
-      setSelectedDocId(detail.manifest.docId);
-      setStartChapterIndex(0);
-      setCastRows([]);
-      if (!titleOverride.trim()) {
-        setTitleOverride(detail.manifest.title);
-      }
+      selectDocument(detail.manifest.docId);
+      setTitleOverride(conversationTitle || detail.manifest.title);
       queryClient.setQueryData([...novelDocumentsQueryKey, detail.manifest.docId], detail);
       void queryClient.invalidateQueries({ queryKey: novelDocumentsQueryKey });
     },
@@ -103,22 +116,8 @@ export function NovelTheaterWizardPage({
     mutationFn: (docId: string) => deleteNovelDocument(docId),
     onSuccess(result) {
       setErrorText("");
-      if (selectedDocId === result.docId) {
-        setSelectedDocId("");
-        setCastRows([]);
-      }
+      if (activeDocId === result.docId) selectDocument("");
       void queryClient.invalidateQueries({ queryKey: novelDocumentsQueryKey });
-    },
-    onError(error) {
-      setErrorText(formatPlatformError(error, t));
-    },
-  });
-
-  const extractMutation = useMutation({
-    mutationFn: (docId: string) => extractNovelCast(docId),
-    onSuccess(result) {
-      setErrorText("");
-      setCastRows(candidatesToCastRows(result.characters));
     },
     onError(error) {
       setErrorText(formatPlatformError(error, t));
@@ -138,7 +137,7 @@ export function NovelTheaterWizardPage({
     setLaunching(true);
     try {
       const bindings = bindingsOverride ?? rowsToCastBindings(castRows);
-      const payload = await prepareNovelLaunchPayload({
+      const input: NovelLaunchRequest = {
         docId: activeDocId,
         casting: bindings,
         nameMode,
@@ -146,8 +145,14 @@ export function NovelTheaterWizardPage({
         backgroundName,
         conversationTitle: resolveConversationTitle(titleOverride) || undefined,
         mediaSelectionMode,
-        enableMobileAccess: mobileAccessEnabled,
-      });
+      };
+      if (saveSession) {
+        const saved = await saveSession(input);
+        setSavedTitle(saved.title);
+        setStep(1);
+        return;
+      }
+      const payload = await prepareNovelLaunchPayload({ ...input, enableMobileAccess: mobileAccessEnabled });
       const finalPayload = { ...payload, enableMobileAccess: mobileAccessEnabled };
       const snapshot = initializationService
         ? await initializationService.runChatInitialization((options) => launchChat(finalPayload, options))
@@ -170,7 +175,7 @@ export function NovelTheaterWizardPage({
     <section className="section novel-wizard" aria-label={t("novel.wizard.title")}>
       <div>
         <h2 className="section__title">{t("novel.wizard.title")}</h2>
-        <p className="section__description">{t("novel.wizard.subtitle")}</p>
+        <p className="section__description">{t(saveSession ? "story.novelSetup" : "novel.wizard.subtitle")}</p>
       </div>
 
       <div className="novel-wizard__steps" role="tablist" aria-label={t("novel.wizard.title")}>
@@ -181,7 +186,7 @@ export function NovelTheaterWizardPage({
           {t("novel.wizard.step2")}
         </span>
         <span className="novel-wizard__step" data-active={step === 3 ? "true" : undefined}>
-          {t("novel.wizard.step3")}
+          {t(saveSession ? "story.stageSettings" : "novel.wizard.step3")}
         </span>
       </div>
 
@@ -193,6 +198,7 @@ export function NovelTheaterWizardPage({
 
       {step === 1 ? (
         <>
+          {savedTitle && <p role="status">{t("story.conversationSaved", { title: savedTitle })}</p>}
           <div className="novel-wizard__upload-box">
             <input
               accept=".txt,.md,.markdown,.pdf"
@@ -236,8 +242,7 @@ export function NovelTheaterWizardPage({
                       <button
                         className="novel-wizard__doc-select"
                         onClick={() => {
-                          setSelectedDocId(doc.manifest.docId);
-                          setStartChapterIndex(0);
+                          if (!isSelected) selectDocument(doc.manifest.docId);
                         }}
                         type="button"
                       >
@@ -268,7 +273,7 @@ export function NovelTheaterWizardPage({
             <div>
               <h3>{t("novel.wizard.tocPreview")}</h3>
               <div className="novel-wizard__toc">
-                {activeChapters.slice(0, MAX_TOC_PREVIEW_ITEMS).map((chap) => (
+                {(saveSession ? activeChapters : activeChapters.slice(0, MAX_TOC_PREVIEW_ITEMS)).map((chap) => (
                   <div className="novel-wizard__toc-item" key={`toc-${chap.index}`}>
                     <span>{chap.title}</span>
                     <span>
@@ -279,7 +284,7 @@ export function NovelTheaterWizardPage({
                     </span>
                   </div>
                 ))}
-                {activeChapters.length > MAX_TOC_PREVIEW_ITEMS ? (
+                {!saveSession && activeChapters.length > MAX_TOC_PREVIEW_ITEMS ? (
                   <p className="novel-wizard__hint">
                     {t("novel.wizard.tocMore", { count: activeChapters.length - MAX_TOC_PREVIEW_ITEMS })}
                   </p>
@@ -292,16 +297,18 @@ export function NovelTheaterWizardPage({
             <Button disabled={!activeDocId || launching} onClick={() => setStep(2)} type="button" variant="primary">
               {t("novel.wizard.next")}
             </Button>
-            <Button
-              disabled={Boolean(window.shinsekaiDesktop) || !activeDocId || launching}
-              onClick={() => {
-                setCastRows([]);
-                void handleLaunch([]);
-              }}
-              type="button"
-            >
-              {launching ? t("novel.wizard.starting") : t("novel.wizard.skipCastingDirect")}
-            </Button>
+            {!saveSession && (
+              <Button
+                disabled={!activeDocId || launching}
+                onClick={() => {
+                  setCastRows([]);
+                  void handleLaunch([]);
+                }}
+                type="button"
+              >
+                {launching ? t("novel.wizard.starting") : t("novel.wizard.skipCastingDirect")}
+              </Button>
+            )}
           </div>
         </>
       ) : null}
@@ -319,7 +326,17 @@ export function NovelTheaterWizardPage({
             <Button
               disabled={!activeDocId || extractMutation.isPending}
               icon={<Sparkles aria-hidden className="button__icon" />}
-              onClick={() => extractMutation.mutate(activeDocId)}
+              onClick={() => {
+                setErrorText("");
+                extractMutation.mutate(activeDocId, {
+                  onSuccess(result) {
+                    setCastRows(candidatesToCastRows(result.characters));
+                  },
+                  onError(error) {
+                    setErrorText(formatPlatformError(error, t));
+                  },
+                });
+              }}
               type="button"
             >
               {extractMutation.isPending ? t("novel.wizard.extractingCast") : t("novel.wizard.extractCast")}
@@ -335,17 +352,30 @@ export function NovelTheaterWizardPage({
 
           <CastMappingTable
             characters={charactersQuery.data ?? []}
-            disabled={launching}
+            disabled={launching || extractMutation.isPending}
             onChange={setCastRows}
+            onCreateCharacter={saveSession && charactersQuery.isSuccess ? setCreatingFor : undefined}
             rows={castRows}
           />
+          {creatingFor !== null && (
+            <ProjectCharacterDialog
+              initialName={castRows[creatingFor].sourceName}
+              initialSetting={castRows[creatingFor].description}
+              onClose={() => setCreatingFor(null)}
+              onSaved={(name) =>
+                setCastRows((rows) =>
+                  rows.map((row, i) => (i === creatingFor ? { ...row, targetCharacter: name } : row)),
+                )
+              }
+            />
+          )}
 
           <div className="novel-wizard__actions">
             <Button disabled={launching} onClick={() => setStep(1)} type="button">
               {t("novel.wizard.back")}
             </Button>
             <Button
-              disabled={launching}
+              disabled={launching || extractMutation.isPending}
               onClick={() => {
                 setCastRows([]);
                 setStep(3);
@@ -354,17 +384,24 @@ export function NovelTheaterWizardPage({
             >
               {t("novel.wizard.skipCasting")}
             </Button>
+            {!saveSession && (
+              <Button
+                disabled={launching}
+                onClick={() => {
+                  setCastRows([]);
+                  void handleLaunch([]);
+                }}
+                type="button"
+              >
+                {launching ? t("novel.wizard.starting") : t("novel.wizard.skipCastingDirect")}
+              </Button>
+            )}
             <Button
-              disabled={Boolean(window.shinsekaiDesktop) || launching}
-              onClick={() => {
-                setCastRows([]);
-                void handleLaunch([]);
-              }}
+              disabled={launching || extractMutation.isPending}
+              onClick={() => setStep(3)}
               type="button"
+              variant="primary"
             >
-              {launching ? t("novel.wizard.starting") : t("novel.wizard.skipCastingDirect")}
-            </Button>
-            <Button disabled={launching} onClick={() => setStep(3)} type="button" variant="primary">
               {t("novel.wizard.next")}
             </Button>
           </div>
@@ -450,12 +487,14 @@ export function NovelTheaterWizardPage({
               {t("novel.wizard.back")}
             </Button>
             <Button
-              disabled={Boolean(window.shinsekaiDesktop) || !activeDocId || launching}
+              disabled={!activeDocId || launching}
               onClick={() => void handleLaunch()}
               type="button"
               variant="primary"
             >
-              {launching ? t("novel.wizard.starting") : t("novel.wizard.start")}
+              {launching
+                ? t(saveSession ? "autosave.saving" : "novel.wizard.starting")
+                : t(saveSession ? "story.saveConversation" : "novel.wizard.start")}
             </Button>
           </div>
         </>

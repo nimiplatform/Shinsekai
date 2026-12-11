@@ -36,6 +36,30 @@ def test_worker_announces_project_before_logs_and_exits_on_host_eof(tmp_path):
         with pytest.raises(HTTPError) as unsupported:
             opener.open(Request(base + "/api/config/llm-connection-test", data=b"{}", headers=headers), timeout=5)
         assert unsupported.value.code == 404
+        def project(path, body=None):
+            data = None if body is None else json.dumps(body).encode("utf-8")
+            req = Request(base + path, data=data, headers={**headers, "Content-Type": "application/json"})
+            with opener.open(req, timeout=8) as response:
+                return json.load(response)
+
+        character = {"name": "Mira", "character_setting": "Harbor pilot", "character_brief": "", "sprite_prefix": "mira"}
+        assert project("/api/characters", {"character": character})["name"] == "Mira"
+        with pytest.raises(HTTPError) as duplicate:
+            project("/api/characters", {"character": {**character, "character_setting": "Replacement"}})
+        assert duplicate.value.code == 400
+        assert next(item for item in project("/api/characters") if item["name"] == "Mira")["character_setting"] == "Harbor pilot"
+
+        reply = {"text": json.dumps({"briefs": [{"name": "Mira", "brief": "Pilot"}]})}
+        child.stdin.write((json.dumps(reply) + "\n").encode())
+        child.stdin.flush()
+        generated = project("/api/characters/ensure-briefs", {"names": ["Mira"]})
+        assert generated["generatedNames"] == ["Mira"]
+        prompt = json.loads(child.stdout.readline())
+        assert prompt["op"] == "text"
+        assert "Harbor pilot" in prompt["messages"][-1]["content"]
+        reused = project("/api/characters/ensure-briefs", {"names": ["Mira"]})
+        assert reused["generatedNames"] == []
+        assert reused["characters"][0]["character_brief"] == "Pilot"
         child.stdin.close()
         assert child.wait(timeout=8) == 0
     finally:

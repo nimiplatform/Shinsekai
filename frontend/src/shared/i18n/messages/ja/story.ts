@@ -1,6 +1,12 @@
 import type { StoryMessageKey } from "../zh_CN/story";
 
 export const storyJaMessages: Record<StoryMessageKey, string> = {
+  "story.createCharacter": "人物を作成",
+  "story.novelSetup": "小説を取り込み、配役と開始章をプロジェクトに保存します。",
+  "story.stageSettings": "3. シアター設定",
+  "story.saveConversation": "会話に保存",
+  "story.conversationSaved":
+    "「{title}」を保存しました。元の Shinsekai デスクトップ版の会話一覧から開くと上演できます。",
   "story.nimiStage":
     "ここでは物語を作成・編集できます。上演するには、元の Shinsekai デスクトップアプリで同じプロジェクトを開いてください。",
   "story.library.delete": "シナリオのバージョンを削除",

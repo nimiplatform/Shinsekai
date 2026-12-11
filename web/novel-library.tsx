@@ -130,10 +130,6 @@ export function NovelLibrary({
     <main className="library">
       <header className="library-bar">
         <span>Shinsekai</span>
-        <div className="library-controls">
-          <nimi-model-pill slot-id="main" />
-          <nimi-status-pill variant="compact" align="end" />
-        </div>
       </header>
       <h1>{m.title}</h1>
       {!scope && <p role="status">{m.offline}</p>}

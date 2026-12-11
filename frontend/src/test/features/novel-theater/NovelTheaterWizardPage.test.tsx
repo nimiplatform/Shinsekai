@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   extractNovelCast: vi.fn(),
   prepareNovelLaunchPayload: vi.fn(),
   listCharacters: vi.fn(),
+  saveCharacter: vi.fn(),
   listBackgrounds: vi.fn(),
   launchChat: vi.fn(),
 }));
@@ -29,6 +30,7 @@ vi.mock("../../../entities/novel/repository", () => ({
 vi.mock("../../../entities/character/repository", () => ({
   charactersQueryKey: ["characters"],
   listCharacters: mocks.listCharacters,
+  saveCharacter: mocks.saveCharacter,
 }));
 
 vi.mock("../../../entities/background/repository", () => ({
@@ -42,7 +44,7 @@ vi.mock("../../../entities/chat/repository", () => ({
   launchChat: mocks.launchChat,
 }));
 
-function renderWizard(props: { onLaunchStarted?: () => void; onLaunched?: () => void } = {}) {
+function renderWizard(props: React.ComponentProps<typeof NovelTheaterWizardPage> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -91,6 +93,62 @@ describe("NovelTheaterWizardPage", () => {
       historyPath: "h/novel-1.json",
       templateId: "",
     });
+  });
+
+  it("creates a character from the selected book, then saves a playable project without starting a chat", async () => {
+    const saveSession = vi.fn().mockResolvedValue({ title: "Mist Harbor" });
+    mocks.extractNovelCast.mockResolvedValue({
+      docId: "doc-abc",
+      characters: [{ name: "Mira", aliases: [], description: "Harbor pilot", role: "protagonist" }],
+    });
+    mocks.listCharacters.mockResolvedValue([]);
+    mocks.saveCharacter.mockImplementation(async (character) => character);
+    renderWizard({ saveSession });
+    await screen.findByText("Chapter 1 Dawn");
+    expect(screen.queryByRole("button", { name: /skip casting & start/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI extract cast" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create character" }));
+    expect(screen.getByLabelText("Character name")).toHaveValue("Mira");
+    fireEvent.change(screen.getByLabelText("Character setting"), { target: { value: "Retired pilot" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mocks.saveCharacter).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Mira", character_setting: "Retired pilot" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save to conversations" }));
+    expect(await screen.findByText(/Mist Harbor.*is ready/)).toBeVisible();
+    expect(saveSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        docId: sampleDoc.manifest.docId,
+        casting: [expect.objectContaining({ sourceName: "Mira", targetCharacter: "Mira" })],
+      }),
+    );
+    expect(mocks.launchChat).not.toHaveBeenCalled();
+  });
+
+  it("discards a late cast when a different book is selected", async () => {
+    const other = { ...sampleDoc, manifest: { ...sampleDoc.manifest, docId: "other", title: "The Meadows" } };
+    mocks.listNovelDocuments.mockResolvedValue([sampleDoc, other]);
+    mocks.getNovelDocument.mockImplementation(async (id) => (id === "other" ? other : sampleDoc));
+    let finish!: (value: unknown) => void;
+    mocks.extractNovelCast.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderWizard();
+    await screen.findByText("Chapter 1 Dawn");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI extract cast" }));
+    await screen.findByText(/Extracting main/);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByRole("button", { name: "The Meadows" }));
+    finish({ characters: [{ name: "Mira", aliases: [], description: "Pilot" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText(/Selected: The Meadows/);
+    expect(screen.queryByDisplayValue("Mira")).toBeNull();
   });
 
   it("imports TXT documents, extracts cast, and binds characters", async () => {

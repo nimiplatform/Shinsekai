@@ -66,10 +66,12 @@ export function CastMappingTable({
   characters,
   disabled = false,
   onChange,
+  onCreateCharacter,
 }: {
   rows: CastMappingRow[];
   characters: Pick<Character, "name">[];
   disabled?: boolean;
+  onCreateCharacter?: (index: number) => void;
   onChange: (next: CastMappingRow[]) => void;
 }) {
   const { t } = useI18n();
@@ -153,6 +155,13 @@ export function CastMappingTable({
               <IconButton disabled={disabled} label={t("novel.cast.removeRow")} onClick={() => removeRow(index)}>
                 <Trash2 aria-hidden className="icon-button__icon" />
               </IconButton>
+              {onCreateCharacter && !row.targetCharacter && row.sourceName.trim() && (
+                <div className="cast-mapping__desc">
+                  <Button type="button" disabled={disabled} onClick={() => onCreateCharacter(index)}>
+                    {t("story.createCharacter")}
+                  </Button>
+                </div>
+              )}
               {row.description ? (
                 <p className="cast-mapping__desc">
                   {t("novel.cast.description")}: {row.description}

@@ -22,18 +22,30 @@ if __name__ == "__main__":
     from frontend_bridge_core.runtime_context import configure_runtime_context
     _project_paths = configure_runtime_context()
 
-from application.novel_theater import extract_novel_cast
+from application.characters import CharacterOperation
+from application.chat.conversation_library import remember_conversation
+from application.novel_theater import (
+    build_novel_system_template,
+    extract_novel_cast,
+    materialize_novel_session_binding,
+    prepare_novel_launch,
+    rollback_novel_session_binding,
+)
 from application.runtime.bridge_bootstrap import create_bridge_state
 from application.story.author_messages import story_author_messages
 from application.story.generation import _parse_json_mapping
+from config.character_ops import CHARACTER_MUTATION_LOCK
+from config.schema import is_self_persona_id, is_self_persona_name
+from frontend_bridge_core.characters import _ensure_character_briefs, _execute_character_request
 from frontend_bridge_core.routes.background_routes import BACKGROUND_ROUTES
 from frontend_bridge_core.routes.character_routes import CHARACTER_ROUTES
 from frontend_bridge_core.routes.http_handler import BridgeHttpHandler
 from frontend_bridge_core.routes.novel_routes import NOVEL_ROUTES
-from frontend_bridge_core.routes.router import JsonResponse, Router
+from frontend_bridge_core.routes.router import JsonResponse, Route, Router
 from frontend_bridge_core.routes.story_routes import STORY_ROUTES
 from frontend_bridge_core.routes.system_routes import SYSTEM_ROUTES
 from frontend_bridge_core.watchdog import start_parent_watchdog
+from i18n import tr
 
 
 class NimiTextModel:
@@ -72,6 +84,50 @@ def _extract_cast(request):
     return JsonResponse(result)
 
 
+def _save_novel_session(request):
+    # Always allocate a fresh history in this project, never reuse caller-supplied paths.
+    state = request.state
+    payload = prepare_novel_launch(state, {**request.body, "historyPath": "", "enableMobileAccess": False})
+    payload["system"] = build_novel_system_template(state, payload)
+    path = Path(payload["historyPath"])
+    binding = materialize_novel_session_binding(state, payload, path)
+    if binding is None:
+        raise FileExistsError(path.name)
+    try:
+        remember_conversation(state, path, payload)
+    except Exception:
+        rollback_novel_session_binding(binding)
+        raise
+    return JsonResponse({"title": payload["conversationTitle"]})
+
+
+def _create_character(request):
+    # The general save route also updates existing profiles by name. Cast imports must never overwrite them.
+    character = request.body.get("character")
+    if not isinstance(character, dict) or not isinstance(character.get("name"), str):
+        raise ValueError(tr("crud.common.name_empty"))
+    name = character["name"].strip()
+    with CHARACTER_MUTATION_LOCK:
+        if (
+            is_self_persona_id(name)
+            or is_self_persona_name(name)
+            or request.state.config_manager.get_character_by_name(name) is not None
+        ):
+            raise ValueError(tr("crud.char.duplicate_name", name=name))
+        profile = {key: character.get(key, "") for key in ("name", "character_setting", "character_brief", "sprite_prefix")}
+        return JsonResponse(_execute_character_request(request.state, CharacterOperation.SAVE, {"character": profile}))
+
+
+def _cast_briefs(request):
+    def generate(system, user):
+        return request.state.story_author_model.chat([
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ])
+
+    return JsonResponse(_ensure_character_briefs(request.state, request.body, generate=generate))
+
+
 def _settings(request):
     settings = request.state.config_manager.config.system_config
     return JsonResponse({"system_config": {"story_system_enabled": settings.story_system_enabled}})
@@ -95,12 +151,23 @@ def _routes():
         "story.generation.resume", "story.generation.regenerate", "story.generation.preview",
         "novel.documents.list", "novel.documents.get", "novel.documents.import", "novel.documents.delete",
     }
-    handlers = {"config.get": _settings, "config.system.save": _enable_story, "novel.documents.extract_cast": _extract_cast}
-    return Router([
+    handlers = {
+        "config.get": _settings,
+        "config.system.save": _enable_story,
+        "novel.documents.extract_cast": _extract_cast,
+        "characters.save": _create_character,
+        "characters.ensure_briefs": _cast_briefs,
+    }
+    routes = [
         replace(route, handler=handlers[route.name]) if route.name in handlers else route
         for route in (*SYSTEM_ROUTES, *NOVEL_ROUTES, *STORY_ROUTES, *CHARACTER_ROUTES, *BACKGROUND_ROUTES)
         if route.name in admitted or route.name in handlers
-    ])
+    ]
+    routes.append(Route(
+        methods=frozenset({"POST"}), pattern="/api/novel/sessions",
+        handler=_save_novel_session, name="novel.sessions.create",
+    ))
+    return Router(routes)
 
 
 class NimiProjectHandler(BridgeHttpHandler):

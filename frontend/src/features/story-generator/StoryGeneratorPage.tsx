@@ -71,13 +71,17 @@ function StoryWorkspace({ conversationTitle }: { conversationTitle?: string }) {
             {task.status === "succeeded" && (
               <section className="section">
                 <h2 className="section__title">{preview?.title || t("story.generated")}</h2>
-                <p className="section__description">{t("story.savedHint")}</p>
-                <StoryLaunchButton
-                  key={`${task.id}-${task.updatedAt}`}
-                  storyPath={task.draftPath}
-                  conversationTitle={conversationTitle}
-                  disabled={pending || !task.validation?.valid || !task.draftPath}
-                />
+                <p className="section__description">
+                  {t(window.shinsekaiDesktop ? "story.editor.saved" : "story.savedHint")}
+                </p>
+                {!window.shinsekaiDesktop && (
+                  <StoryLaunchButton
+                    key={`${task.id}-${task.updatedAt}`}
+                    storyPath={task.draftPath}
+                    conversationTitle={conversationTitle}
+                    disabled={pending || !task.validation?.valid || !task.draftPath}
+                  />
+                )}
                 <Button disabled={pending || !task.draftPath} onClick={() => setEditing(task.draftPath)}>
                   {t("story.editor.edit")}
                 </Button>

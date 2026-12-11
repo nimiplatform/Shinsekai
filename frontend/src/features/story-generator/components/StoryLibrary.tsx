@@ -79,13 +79,15 @@ export function StoryLibrary({ onCreate, conversationTitle }: { onCreate: () => 
               })}
             </p>
             <div className="story-library-card__actions">
-              <StoryLaunchButton
-                key={`${story.storyPath}-${story.historyPath}`}
-                storyPath={story.storyPath}
-                disabled={saving}
-                conversationTitle={conversationTitle}
-                label={t("conversation.createAndStart")}
-              />
+              {!window.shinsekaiDesktop && (
+                <StoryLaunchButton
+                  key={`${story.storyPath}-${story.historyPath}`}
+                  storyPath={story.storyPath}
+                  disabled={saving}
+                  conversationTitle={conversationTitle}
+                  label={t("conversation.createAndStart")}
+                />
+              )}
               {story.canEditGraph === true && (
                 <Button disabled={saving} onClick={() => setEditing(story.storyPath)}>
                   {t("story.editor.edit")}

@@ -1,4 +1,9 @@
 export const storyZhCNMessages = {
+  "story.createCharacter": "新建人物",
+  "story.novelSetup": "导入小说，选好人物和起始章节，将剧场设置保存到项目。",
+  "story.stageSettings": "3. 剧场设置",
+  "story.saveConversation": "保存到会话",
+  "story.conversationSaved": "已保存「{title}」。在 Shinsekai 原桌面端的会话列表中打开即可开演。",
   "story.nimiStage": "在这里创作和编辑剧本。需要开演时，请在 Shinsekai 原桌面端打开同一项目。",
   "story.library.delete": "删除剧本版本",
   "story.library.deleteConfirm":

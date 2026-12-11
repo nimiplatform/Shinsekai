@@ -1,5 +1,4 @@
 const en = {
-  models: 'Model settings',
   offline: 'Your computer is disconnected. Reconnect to use the project.',
   title: 'Novel Theater',
   refresh: 'Refresh library',
@@ -22,7 +21,6 @@ const en = {
 };
 type Messages = Record<keyof typeof en, string>;
 const zh: Messages = {
-  models: '模型设置',
   offline: '电脑已断开连接。重新连接后可以继续使用项目。',
   title: '小说剧场',
   refresh: '刷新小说库',
@@ -43,7 +41,6 @@ const zh: Messages = {
   account: '账号',
 };
 const ja: Messages = {
-  models: 'モデル設定',
   offline: 'パソコンが切断されました。再接続してプロジェクトを使用してください。',
   title: '小説劇場',
   refresh: 'ライブラリを更新',

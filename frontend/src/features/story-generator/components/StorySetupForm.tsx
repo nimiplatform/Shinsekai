@@ -1,4 +1,5 @@
 import { useI18n } from "../../../shared/i18n";
+import { ProjectCharacterDialog } from "../../character-editor/ProjectCharacterDialog";
 import { CharacterPicker } from "../../template-editor/CharacterPicker";
 import { Button, Select, TextArea } from "../../../shared/ui";
 import { useMemo, useState } from "react";
@@ -22,6 +23,7 @@ export function StorySetupForm({
 }) {
   const { t } = useI18n();
   const client = useQueryClient();
+  const [creatingCharacter, setCreatingCharacter] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [primary, setPrimary] = useState<string[]>([]);
   const [mode, setMode] = useState<CharacterPromptMode | undefined>("full");
@@ -76,7 +78,18 @@ export function StorySetupForm({
         {t("story.setup.title")}
       </h2>
       {characters.isPending && <p role="status">{t("story.setup.loadingCharacters")}</p>}
-      {characters.isSuccess && !characters.data.length && (
+      {window.shinsekaiDesktop && (
+        <Button disabled={busy || !characters.isSuccess} onClick={() => setCreatingCharacter(true)}>
+          {t("story.createCharacter")}
+        </Button>
+      )}
+      {creatingCharacter && (
+        <ProjectCharacterDialog
+          onClose={() => setCreatingCharacter(false)}
+          onSaved={(name) => updateSelected([...selected, name])}
+        />
+      )}
+      {!window.shinsekaiDesktop && characters.isSuccess && !characters.data.length && (
         <p className="section__description">{t("story.setup.noCharacters")}</p>
       )}
       <CharacterPicker

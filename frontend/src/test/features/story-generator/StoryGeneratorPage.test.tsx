@@ -18,6 +18,8 @@ const cancelStoryGeneration = vi.fn();
 const getStoryGeneration = vi.fn();
 const listStories = vi.fn();
 const ensureCharacterBriefs = vi.fn();
+const listCharacters = vi.fn();
+const saveCharacter = vi.fn();
 
 vi.mock("../../../entities/config/repository", () => ({
   configQueryKey: ["config"],
@@ -34,7 +36,9 @@ vi.mock("../../../entities/template/repository", () => ({
 }));
 vi.mock("../../../entities/character/repository", () => ({
   charactersQueryKey: ["characters"],
+  saveCharacter: (character: unknown) => saveCharacter(character),
   listCharacters: () =>
+    listCharacters() ??
     Promise.resolve(
       ["小玲", "小明", "小夏", "小雨", "小晴"].map((name) => ({
         name,
@@ -349,6 +353,32 @@ describe("StoryGeneratorPage", () => {
     expect(screen.queryByRole("button", { name: "从断点继续" })).not.toBeInTheDocument();
     expect(resumeStoryGeneration).not.toHaveBeenCalled();
     expect(startStoryGeneration).not.toHaveBeenCalled();
+  });
+
+  it("can start a draft in a new desktop project without leaving story setup", async () => {
+    vi.stubGlobal("shinsekaiDesktop", {});
+    try {
+      listCharacters.mockResolvedValueOnce([]);
+      saveCharacter.mockImplementation(async (character) => character);
+      startStoryGeneration.mockResolvedValue(generatedTask());
+      renderPage();
+      const create = await screen.findByRole("button", { name: "新建人物" });
+      await waitFor(() => expect(create).toBeEnabled());
+      fireEvent.click(create);
+      const dialog = within(screen.getByRole("dialog"));
+      fireEvent.change(dialog.getByRole("textbox", { name: "角色名" }), { target: { value: "小玲" } });
+      fireEvent.click(dialog.getByRole("button", { name: "保存" }));
+      await screen.findByRole("button", { name: "小玲" });
+      fireEvent.click(screen.getByRole("button", { name: "开始生成" }));
+      await waitFor(() =>
+        expect(startStoryGeneration).toHaveBeenCalledWith(
+          expect.objectContaining({ options: expect.objectContaining({ characters: ["小玲"] }) }),
+          expect.anything(),
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("cannot generate before a character is selected", async () => {

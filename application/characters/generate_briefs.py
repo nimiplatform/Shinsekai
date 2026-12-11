@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from ai.llm.llm_manager import LLMAdapterFactory, LLMManager
 from ai.llm.template.core.catalog import PROMPT_CATALOG
@@ -106,6 +106,7 @@ def ensure_character_briefs(
     names: Iterable[str],
     *,
     characters: Any = None,
+    generate: Callable[[str, str], str] | None = None,
     locale: LocaleInput = None,
 ) -> tuple[list[Any], list[str]]:
     """Generate all missing briefs in one request and persist them once."""
@@ -146,7 +147,8 @@ def ensure_character_briefs(
         ],
         locale=effective_locale,
     )
-    rows = _parse_brief_rows(_chat(config_store, system, user))
+    text = generate(system, user) if generate is not None else _chat(config_store, system, user)
+    rows = _parse_brief_rows(text)
     generated = {
         str(row.get("name") or "")
         .strip()

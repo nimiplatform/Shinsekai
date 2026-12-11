@@ -1,6 +1,12 @@
 import type { StoryMessageKey } from "../zh_CN/story";
 
 export const storyEnMessages: Record<StoryMessageKey, string> = {
+  "story.createCharacter": "Create character",
+  "story.novelSetup": "Import a book and save a cast and starting chapter in your project.",
+  "story.stageSettings": "3. Stage settings",
+  "story.saveConversation": "Save to conversations",
+  "story.conversationSaved":
+    "“{title}” is ready. Open it from Conversations in the original Shinsekai desktop app to begin.",
   "story.nimiStage":
     "Create and edit stories here. To play a performance, open the same project in the original Shinsekai desktop app.",
   "story.library.delete": "Delete story version",

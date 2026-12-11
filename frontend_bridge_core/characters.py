@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from application.characters import (
     CharacterExportResult,
@@ -80,7 +80,12 @@ def _generate_character_brief(state: BridgeState, payload: dict[str, Any]) -> di
     return {"characterBrief": brief, "message": bridge_tr(state, "char.output_success")}
 
 
-def _ensure_character_briefs(state: BridgeState, payload: dict[str, Any]) -> dict[str, Any]:
+def _ensure_character_briefs(
+    state: BridgeState,
+    payload: dict[str, Any],
+    *,
+    generate: Callable[[str, str], str] | None = None,
+) -> dict[str, Any]:
     from application.characters.generate_briefs import ensure_character_briefs
 
     names = payload.get("names")
@@ -90,6 +95,7 @@ def _ensure_character_briefs(state: BridgeState, payload: dict[str, Any]) -> dic
     characters, generated_names = ensure_character_briefs(
         state.config_manager,
         names,
+        generate=generate,
         characters=getattr(stores, "characters", None) if stores is not None else None,
     )
     return {

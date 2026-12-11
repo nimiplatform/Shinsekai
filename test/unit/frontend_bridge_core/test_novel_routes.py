@@ -286,3 +286,40 @@ def test_jump_chapter_and_casting_validation(monkeypatch) -> None:
     )
     assert cast_actor_resp.data["conversation"]["novelNameMode"] == "actor"
     assert cast_calls[-1] == "actor"
+
+
+def test_desktop_saves_a_reopenable_novel_without_starting_a_chat(tmp_path: Path) -> None:
+    from application.chat.conversation_library import conversation_launch_payload, list_conversations
+    from frontend_bridge_core.nimi_desktop import NimiProjectHandler
+
+    router = NimiProjectHandler.api_router
+    state = _make_state(tmp_path)
+    book = tmp_path / "harbor.txt"
+    book.write_text("Chapter 1 Dawn\n\nMira waits at the pier.", encoding="utf-8")
+
+    def post(path, body, uploads=None):
+        match = router.match("POST", path)
+        assert match is not None
+        return match.route.handler(
+            ApiRequest(state=state, method="POST", path=path, query={}, params=match.params, body=body, uploads=uploads)
+        ).data
+
+    try:
+        doc = post("/api/novel/documents/import", {}, SimpleNamespace(paths=(book,)))["document"]
+        draft = {
+            "docId": doc["manifest"]["docId"],
+            "conversationTitle": "Morning at the port",
+            "casting": [{"sourceName": "Mira", "aliases": ["Captain"], "role": "protagonist"}],
+            "historyPath": "untrusted",
+            "enableMobileAccess": True,
+        }
+        assert post("/api/novel/sessions", draft)["title"] == draft["conversationTitle"]
+        [record] = list_conversations(state)
+        launch = conversation_launch_payload(state, record["id"])
+        assert launch["novelDocId"] == draft["docId"]
+        assert launch["castEntries"][0]["sourceName"] == "Mira"
+        assert "untrusted" not in launch["historyPath"]
+        assert launch["enableMobileAccess"] is False
+        assert router.match("POST", "/api/chat/launch") is None
+    finally:
+        close_all_session_stores()
