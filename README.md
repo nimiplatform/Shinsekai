@@ -257,18 +257,17 @@ App's text generation model in Home for cast extraction and story authoring.
 Open the project in the original desktop host for stage playback, character
 voice checkpoints and custom ComfyUI workflows.
 
-On Windows with Python 3.12 and pnpm, from the repository root:
+On Windows, use Python 3.12, Node 24.24.0 or later in the 24.x series, and pnpm 10.34.9. Run these commands from the repository root.
 
 ```powershell
 py -3.12 -m venv .venv
 & .venv/Scripts/python -m pip install -r requirements-runtime-core.txt
-pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend install --ignore-workspace --frozen-lockfile
 pnpm install --frozen-lockfile
 pnpm exec nimi-app dev --shell electron
 ```
 
-The root workspace expects the shared local Nimi package archives listed in
-`pnpm-workspace.yaml`. Source development uses the same `data/` directory as
+The root workspace installs the published Nimi packages. Source development uses the same `data/` directory as
 the original source host. Set `SHINSEKAI_PROJECT_ROOT` to an existing project's
 absolute path to open its data. In a signed-in Home with Developer Mode on,
 use `--list-registrations` and `--resume` to reopen an existing registration.

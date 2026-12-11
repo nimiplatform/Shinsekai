@@ -1,4 +1,5 @@
 {
+  "packageManager": "pnpm@10.34.9",
   "name": "shinsekai-frontend",
   "private": true,
   "version": "2.7.0",
