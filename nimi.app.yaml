@@ -69,7 +69,7 @@ metadata:
       surface_tone: light
     locales:
       zh:
-        introduction_file: NIMI_APP.zh.md
+
         tagline: 把小说读成角色，把故事写成分支
         highlights:
           - id: cast

@@ -3,11 +3,14 @@
   "version": "2.7.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.34.7",
+  "engines": {
+    "node": ">=24.24.0 <25.0.0"
+  },
+  "packageManager": "pnpm@10.34.9",
   "dependencies": {
-    "@nimiplatform/sdk": "^0.24.0-rc.20",
-    "@nimiplatform/app-shell": "^0.24.0-rc.32",
-    "@nimiplatform/kit": "^0.24.0-rc.32",
+    "@nimiplatform/sdk": "^0.25.0-rc.1",
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/kit": "^0.25.0-rc.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "i18next": "26.7.2",
@@ -16,9 +19,9 @@
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",
-    "electron": "45.4.1",
+    "electron": "45.7.0",
     "esbuild": "0.28.2",
-    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1",
     "typescript": "6.0.3",
     "@types/node": "24.19.2",
