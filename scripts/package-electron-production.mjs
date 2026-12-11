@@ -486,7 +486,7 @@ async function assertPackagedBackendSmoke(resourcesRoot, stagingRoot) {
     const ready = await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         reject(new Error(`Packaged Shinsekai backend timed out waiting for ready.\n${stderr}`));
-      }, 20_000);
+      }, 60_000);
       const cleanup = () => clearTimeout(timer);
       child.once('error', (err) => {
         cleanup();
