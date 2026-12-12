@@ -251,11 +251,8 @@ Independent of the plugin system: wire external capabilities through YAML alone 
 
 The local Electron integration uses Shinsekai commit `1166f8ac`, which includes
 [upstream v2.7.0](https://github.com/RachelForster/Shinsekai/releases/tag/v2.7.0).
-It opens Shinsekai's Novel Theater and Story Generator with the original Python
-document library, story compiler, editor and project stores. Configure the
-App's text generation model in Home for cast extraction and story authoring.
-Open the project in the original desktop host for stage playback, character
-voice checkpoints and custom ComfyUI workflows.
+
+The desktop app opens the original novel library, character profiles, story generator and node editor. Choose a text model using the Nimi button at the edge of the window. Review extracted names and descriptions before creating characters. A saved cast and starting chapter become a conversation in the same project. Open it in the original Shinsekai desktop app for stage playback, paired voice weights and custom ComfyUI workflows.
 
 On Windows, use Python 3.12, Node 24.24.0 or later in the 24.x series, and pnpm 10.34.9. Run these commands from the repository root.
 
@@ -277,8 +274,7 @@ The supervised Web development entry is `pnpm exec nimi-app dev --platform web`.
 Run the native project under the same Home account and authorize the requested
 library operations in Home. The Web entry lists novels, reads chapter titles
 and requests cast extraction for a selected document. The native project owns
-the worker, source text and files. The Web model settings and Home edit the same default AIConfig for a given Nimi account and App ID. `pnpm run build:web` compiles
-the Web renderer for the local development origin.
+the worker, source text and files. The browser can review the cast. Save characters and sessions on the PC. Run `pnpm build:web` to compile the local web renderer.
 
 ## License Notice
 
