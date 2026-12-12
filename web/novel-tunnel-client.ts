@@ -47,6 +47,20 @@ export type NovelCastMember = Readonly<{
   description: string;
 }>;
 
+export type NovelReading = Readonly<{
+  book: NovelSummary;
+  chapters: readonly string[];
+  visibleChapterCount: number;
+  cast: readonly NovelCastMember[] | null;
+}>;
+
+// The desktop library assigns a content-based ID. A renamed book keeps its chapters and cast.
+export function restoreReading(books: readonly NovelSummary[], reading: NovelReading | null): NovelReading | null {
+  if (!reading) return null;
+  const book = books.find(item => item.docId === reading.book.docId);
+  return book ? { ...reading, book } : null;
+}
+
 export type NovelTunnelErrorKind = 'unavailable' | 'forbidden' | 'not_found' | 'failed';
 
 export class NovelTunnelError extends Error {

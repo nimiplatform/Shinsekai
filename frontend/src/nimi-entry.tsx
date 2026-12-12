@@ -62,6 +62,11 @@ function Workspace({ saveSession }: { saveSession: SaveNovelSession }) {
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 if (!window.shinsekaiDesktop) throw new Error("Shinsekai desktop host is required");
+const scheme = localStorage.getItem("shinsekai-color-scheme");
+if (scheme === "light" || scheme === "dark") {
+  document.documentElement.dataset.colorScheme = scheme;
+  document.documentElement.dataset.nimiScheme = scheme;
+}
 ensureNimiShellMounted(document);
 window.shinsekaiDesktop
   .project()

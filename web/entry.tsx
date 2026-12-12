@@ -6,6 +6,7 @@ import {
   type NimiShellTunnelStatus,
 } from '@nimiplatform/app-shell';
 import { NovelLibrary } from './novel-library';
+import { lang } from './messages';
 import './library.css';
 
 const REVOCATION_REASON_CODES = new Set([
@@ -45,10 +46,8 @@ function ShinsekaiWebApp() {
             resetView();
             return;
           }
-          const nextScope = snap.runtime.status === 'connected'
-            ? (shell.scope ?? snap.runtime.scope)
-            : (snap.webView?.scope ?? null);
-          setScope(nextScope);
+          const nextScope = snap.runtime.status === 'connected' ? snap.runtime.scope : null;
+          setScope(nextScope?.signal.aborted ? null : nextScope);
           setTunnelStatus(shell.tunnelStatus ?? null);
           setViewKey(nextViewKey);
         };
@@ -75,11 +74,20 @@ function ShinsekaiWebApp() {
   return <NovelLibrary key={viewKey} scope={scope} tunnelStatus={tunnelStatus} />;
 }
 
+document.documentElement.lang = lang;
+const theme = window.matchMedia('(prefers-color-scheme: dark)');
+const applyScheme = () => {
+  document.documentElement.dataset.nimiScheme = theme.matches ? 'dark' : 'light';
+};
+applyScheme();
+theme.addEventListener('change', applyScheme);
+
 const root = createRoot(document.getElementById('root')!);
 root.render(<ShinsekaiWebApp />);
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
+    theme.removeEventListener('change', applyScheme);
     root.unmount();
   });
 }

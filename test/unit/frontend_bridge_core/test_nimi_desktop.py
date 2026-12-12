@@ -10,6 +10,9 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 import pytest
 
+from core.document import DocumentRepository
+from core.storage.layout import StorageLayout
+
 
 def test_worker_announces_project_before_logs_and_exits_on_host_eof(tmp_path):
     root = Path(__file__).resolve().parents[3]
@@ -41,6 +44,16 @@ def test_worker_announces_project_before_logs_and_exits_on_host_eof(tmp_path):
             req = Request(base + path, data=data, headers={**headers, "Content-Type": "application/json"})
             with opener.open(req, timeout=8) as response:
                 return json.load(response)
+
+        source = tmp_path / "harbor.txt"
+        source.write_text("Chapter 1 Dawn\n\nMira guides the ferry.", encoding="utf-8")
+        manifest = DocumentRepository(StorageLayout(tmp_path)).ingest_and_store(source)
+        chapters = project(f"/api/novel/documents/{manifest.doc_id}")["document"]["chapters"]
+        assert chapters
+        for _ in range(2):
+            listed = project("/api/novel/documents")["documents"]
+            assert listed[0]["manifest"]["docId"] == manifest.doc_id
+            assert listed[0]["chapters"] == chapters
 
         character = {"name": "Mira", "character_setting": "Harbor pilot", "character_brief": "", "sprite_prefix": "mira"}
         assert project("/api/characters", {"character": character})["name"] == "Mira"

@@ -111,6 +111,9 @@ describe("NovelTheaterWizardPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Create character" }));
     expect(screen.getByLabelText("Character name")).toHaveValue("Mira");
     fireEvent.change(screen.getByLabelText("Character setting"), { target: { value: "Retired pilot" } });
+    window.dispatchEvent(new CustomEvent("nimi:slot-change", { detail: { slotId: "main" } }));
+    expect(screen.getByLabelText("Character setting")).toHaveValue("Retired pilot");
+    expect(mocks.extractNovelCast).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(mocks.saveCharacter).toHaveBeenCalledWith(

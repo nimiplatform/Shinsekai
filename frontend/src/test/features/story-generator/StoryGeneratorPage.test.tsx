@@ -147,7 +147,10 @@ describe("StoryGeneratorPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ending 重逢的约定" }));
     expect(screen.getByText("The story ends here.")).toBeVisible();
 
+    window.dispatchEvent(new CustomEvent("nimi:slot-change", { detail: { slotId: "main" } }));
+    expect(startStoryGeneration).toHaveBeenCalledTimes(1);
     page.changeLanguage("ja");
+    expect(document.documentElement.lang).toBe("ja");
     expect(screen.getByRole("textbox", { name: "創作要件" })).toHaveValue("我的新故事");
     expect(screen.getByRole("button", { name: "小玲" })).toHaveClass("template-character-card--selected");
     expect(screen.getByRole("heading", { name: "シナリオ図" })).toBeVisible();

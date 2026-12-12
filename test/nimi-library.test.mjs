@@ -17,10 +17,53 @@ import {
   extractNovelCast,
   listNovelDocuments,
   readNovelChapters,
+  restoreReading,
 } from '../web/novel-tunnel-client.ts';
+import { libraryLocale } from '../web/messages.ts';
 
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const sampleDocId = 'a'.repeat(64);
+
+test('refreshing the same book keeps the expanded chapter list and completed cast', async () => {
+  const manifest = { docId: sampleDocId, title: 'Harbor', totalChapters: 210 };
+  const reading = {
+    book: { docId: sampleDocId, title: 'Old title', chapters: 210 },
+    chapters: Array.from({ length: 210 }, (_, i) => String(i + 1)),
+    visibleChapterCount: 200,
+    cast: [{ name: 'Mira', description: 'Pilot' }],
+  };
+  const books = await listNovelDocuments({
+    fetchImpl: async () => Response.json({ documents: [{ manifest }] }),
+  });
+  const resumed = restoreReading(books, reading);
+  assert.equal(resumed.book.title, 'Harbor');
+  assert.equal(resumed.visibleChapterCount, 200);
+  assert.equal(resumed.chapters, reading.chapters);
+  assert.equal(resumed.cast, reading.cast);
+  assert.equal(restoreReading(books, null), null);
+  assert.equal(restoreReading([{ ...books[0], docId: 'b'.repeat(64) }], resumed), null);
+  assert.equal(restoreReading([], resumed), null);
+});
+
+test('a disconnected extraction cannot replace the retained cast with a late reply', async () => {
+  const controller = new AbortController();
+  const reply = Promise.withResolvers();
+  const operation = extractNovelCast(sampleDocId, {
+    signal: controller.signal,
+    fetchImpl: async () => reply.promise,
+  });
+  controller.abort();
+  reply.resolve(Response.json({ characters: [{ name: 'Late', description: '' }] }));
+  await assert.rejects(operation, { name: 'AbortError' });
+});
+
+test('library language and the document language resolve together', () => {
+  assert.equal(libraryLocale('zh-Hans').lang, 'zh-CN');
+  assert.equal(libraryLocale('ja-JP').lang, 'ja');
+  assert.equal(libraryLocale('fr').lang, 'en');
+  assert.equal(libraryLocale('en-GB').messages, libraryLocale('fr').messages);
+  assert.notEqual(libraryLocale('ja').messages.title, libraryLocale('en').messages.title);
+});
 
 test('DC2 tunnel client validates docId and maps status errors without leaking private fields', async () => {
   const calls = [];

@@ -1,7 +1,10 @@
+:root {
+  color-scheme: light dark;
+}
 body {
   margin: 0;
-  color: #292437;
-  background: #faf7f3;
+  color: light-dark(#292437, #ece6f5);
+  background: light-dark(#faf7f3, #201d28);
   font-family: system-ui, sans-serif;
 }
 .library {
@@ -9,7 +12,7 @@ body {
   margin: 0 auto;
   padding: 0 clamp(1rem, 4vw, 3rem) 5rem;
   line-height: 1.6;
-  color: #292437;
+  color: light-dark(#292437, #ece6f5);
 }
 .library h2 {
   font-size: 1.3rem;
@@ -23,21 +26,21 @@ body {
 }
 .library button,
 .library select {
-  border: 1px solid #c5b4af;
+  border: 1px solid light-dark(#c5b4af, #776879);
   border-radius: 0.45rem;
-  background: #fffaf6;
+  background: light-dark(#fffaf6, #373038);
   font: inherit;
   line-height: 1.45;
   padding: 0.5rem 0.78rem;
   margin: 0.25rem 0.25rem 0.25rem 0;
-  color: #452e3a;
+  color: light-dark(#452e3a, #f5e7ef);
   cursor: pointer;
 }
 .library button:disabled {
   opacity: 0.55;
 }
 .library [role='alert'] {
-  color: #ae2929;
+  color: light-dark(#ae2929, #ffacac);
 }
 .library-bar {
   display: flex;
@@ -45,14 +48,14 @@ body {
   justify-content: space-between;
   gap: 0.75rem;
   flex-wrap: wrap;
-  border-bottom: 1px solid #ded3ca;
+  border-bottom: 1px solid light-dark(#ded3ca, #584d59);
   padding: 0.8rem 0;
 }
 .library-bar > span {
   font:
     italic 700 1.6rem Georgia,
     serif;
-  color: #6b3150;
+  color: light-dark(#6b3150, #ffb9d8);
 }
 .library h1 {
   font-family: Georgia, 'Songti SC', 'SimSun', serif;
@@ -70,39 +73,39 @@ body {
   padding: 1rem 0;
   margin: 0 0 1.5rem;
   border: 0;
-  border-bottom: 1px solid #ded3ca;
+  border-bottom: 1px solid light-dark(#ded3ca, #584d59);
 }
 .library-tools label {
   font-size: 0.86rem;
-  color: #624c54;
+  color: light-dark(#624c54, #d3c3cf);
 }
 .library-tools select {
   max-width: 100%;
 }
 .library button:enabled:hover {
-  border-color: #794767;
-  background: #f7e8e9;
+  border-color: light-dark(#794767, #dfa9cf);
+  background: light-dark(#f7e8e9, #4c394a);
 }
 .library button:focus-visible,
 .library select:focus-visible {
-  outline: 3px solid #75456d;
+  outline: 3px solid light-dark(#75456d, #ffc2e7);
   outline-offset: 2px;
 }
 .library-tools button:last-child,
 .library .cast > button {
-  background: #673850;
+  background: light-dark(#673850, #854b6b);
   color: white;
-  border: 1px solid #673850;
+  border: 1px solid light-dark(#673850, #854b6b);
 }
 .library-tools button:last-child:hover,
 .library .cast > button:hover {
-  background: #542b40;
+  background: light-dark(#542b40, #70425c);
   color: white;
 }
 .library .novel {
-  border: 1px solid #d8c9bc;
-  border-top: 4px solid #a84d70;
-  background: #fffdf9;
+  border: 1px solid light-dark(#d8c9bc, #554b58);
+  border-top: 4px solid light-dark(#a84d70, #db82a6);
+  background: light-dark(#fffdf9, #2c2631);
   padding: clamp(1rem, 3vw, 2.25rem);
   border-radius: 0 0 0.6rem 0.6rem;
 }
@@ -121,7 +124,7 @@ body {
 .library .details h3 {
   font-size: 1.05rem;
   font-weight: 660;
-  border-bottom: 1px solid #e2d7d0;
+  border-bottom: 1px solid light-dark(#e2d7d0, #5c535f);
   margin-bottom: 0.65rem;
   padding-bottom: 0.45rem;
 }
@@ -133,7 +136,7 @@ body {
 }
 .library .cast p {
   font-size: 0.88rem;
-  color: #625360;
+  color: light-dark(#625360, #d2c6d2);
   margin-bottom: 0.4rem;
 }
 .library .cast ul {
@@ -145,7 +148,7 @@ body {
   line-height: 1.5;
 }
 .library .cast li strong {
-  color: #6b3150;
+  color: light-dark(#6b3150, #ffb9d8);
   margin-right: 0.5rem;
 }
 @media (max-width: 680px) {

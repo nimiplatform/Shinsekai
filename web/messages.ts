@@ -61,8 +61,11 @@ const ja: Messages = {
   noCast: '登場人物を特定できませんでした。',
   account: 'アカウント',
 };
-export const messages = navigator.language.startsWith('zh')
-  ? zh
-  : navigator.language.startsWith('ja')
-    ? ja
-    : en;
+export function libraryLocale(language: string) {
+  const primary = language.split('-')[0].toLowerCase();
+  if (primary === 'zh') return { lang: 'zh-CN', messages: zh };
+  if (primary === 'ja') return { lang: 'ja', messages: ja };
+  return { lang: 'en', messages: en };
+}
+
+export const { messages, lang } = libraryLocale(navigator.language);

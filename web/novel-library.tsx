@@ -7,7 +7,8 @@ import {
   extractNovelCast,
   listNovelDocuments,
   readNovelChapters,
-  type NovelCastMember,
+  restoreReading,
+  type NovelReading,
   type NovelSummary,
 } from './novel-tunnel-client';
 import { messages as m } from './messages';
@@ -32,20 +33,30 @@ export function NovelLibrary({
   const [visibleBookCount, setVisibleBookCount] = useState(NOVELS_PAGE_SIZE);
   const [loaded, setLoaded] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
-  const [book, setBook] = useState<NovelSummary | null>(null);
-  const [chapters, setChapters] = useState<readonly string[]>([]);
-  const [visibleChapterCount, setVisibleChapterCount] = useState(CHAPTERS_PAGE_SIZE);
-  const [cast, setCast] = useState<readonly NovelCastMember[] | null>(null);
+  const [reading, setReading] = useState<NovelReading | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const active = useRef<AbortController | null>(null);
+  const modelError = useRef(false);
 
-  async function perform(action: (signal: AbortSignal) => Promise<void>) {
+  useEffect(() => {
+    function clearModelError(event: Event) {
+      if ((event as CustomEvent<{ slotId: string }>).detail.slotId === 'main' && modelError.current) {
+        modelError.current = false;
+        setError('');
+      }
+    }
+    window.addEventListener('nimi:slot-change', clearModelError);
+    return () => window.removeEventListener('nimi:slot-change', clearModelError);
+  }, []);
+
+  async function perform(kind: 'list' | 'open' | 'extract', action: (signal: AbortSignal) => Promise<void>) {
     if (!scope) return;
     active.current?.abort();
     const ctrl = new AbortController();
     active.current = ctrl;
     const signal = AbortSignal.any([scope.signal, ctrl.signal]);
+    modelError.current = false;
     setBusy(true);
     setError('');
     try {
@@ -55,6 +66,7 @@ export function NovelLibrary({
         if (err instanceof NovelTunnelError && err.kind === 'unavailable') {
           setUnavailable(true);
         }
+        modelError.current = kind === 'extract' && err instanceof NovelTunnelError && err.kind === 'failed';
         setError(describeError(err));
       }
     } finally {
@@ -64,67 +76,48 @@ export function NovelLibrary({
 
   function loadLibrary() {
     if (!scope) return;
-    void perform(async (signal) => {
+    void perform('list', async (signal) => {
       const list = await listNovelDocuments({ signal });
+      signal.throwIfAborted();
       setBooks(list);
-      setVisibleBookCount(NOVELS_PAGE_SIZE);
-      setBook(null);
-      setChapters([]);
-      setVisibleChapterCount(CHAPTERS_PAGE_SIZE);
-      setCast(null);
+      setReading(current => restoreReading(list, current));
       setUnavailable(false);
       setLoaded(true);
     });
   }
 
   const tunnelState = tunnelStatus?.state ?? null;
-  const prevTunnelState = useRef<NimiShellTunnelStatus['state'] | null>(tunnelState);
+  const onlineScope = !tunnelState || tunnelState === 'ready' ? scope : null;
 
   useEffect(() => {
-    if (!scope) {
-      setBusy(false);
-      return () => active.current?.abort();
-    }
-    if (tunnelState !== 'waking') {
-      loadLibrary();
-    }
+    if (onlineScope) loadLibrary();
+    else setBusy(false);
     return () => active.current?.abort();
-  }, [scope]);
-
-  useEffect(() => {
-    const previous = prevTunnelState.current;
-    prevTunnelState.current = tunnelState;
-    if (scope && tunnelState === 'ready' && previous !== 'ready' && (!loaded || unavailable)) {
-      loadLibrary();
-    }
-  }, [scope, tunnelState, loaded, unavailable]);
+  }, [onlineScope]);
 
   function open(selected: NovelSummary) {
     if (!scope) return;
-    void perform(async (signal) => {
-      const nextChapters = await readNovelChapters(selected.docId, { signal });
-      setBook(selected);
-      setChapters(nextChapters);
-      setVisibleChapterCount(CHAPTERS_PAGE_SIZE);
-      setCast(null);
+    void perform('open', async (signal) => {
+      const chapters = await readNovelChapters(selected.docId, { signal });
+      signal.throwIfAborted();
+      setReading({ book: selected, chapters, visibleChapterCount: CHAPTERS_PAGE_SIZE, cast: null });
       setUnavailable(false);
     });
   }
 
   function extract() {
-    if (!scope || !book) return;
-    const currentDocId = book.docId;
-    void perform(async (signal) => {
-      const members = await extractNovelCast(currentDocId, { signal });
-      setCast(members);
+    if (!scope || !reading) return;
+    void perform('extract', async (signal) => {
+      const cast = await extractNovelCast(reading.book.docId, { signal });
+      signal.throwIfAborted();
+      setReading({ ...reading, cast });
       setUnavailable(false);
     });
   }
 
   const shownBooks = books.slice(0, visibleBookCount);
   const moreBooks = visibleBookCount < books.length;
-  const shownChapters = chapters.slice(0, visibleChapterCount);
-  const moreChapters = visibleChapterCount < chapters.length;
+  const shownChapters = reading?.chapters.slice(0, reading.visibleChapterCount);
 
   return (
     <main className="library">
@@ -139,7 +132,7 @@ export function NovelLibrary({
         </button>
       </fieldset>
       {scope && !busy && unavailable && <p>{m.none}</p>}
-      {loaded && !book && (
+      {loaded && !reading && (
         <section>
           <h2>{m.novels}</h2>
           {!books.length && <p>{m.empty}</p>}
@@ -163,24 +156,24 @@ export function NovelLibrary({
           )}
         </section>
       )}
-      {book && (
+      {reading && (
         <section className="novel">
-          <button disabled={busy} onClick={() => setBook(null)}>
+          <button disabled={busy} onClick={() => setReading(null)}>
             {m.back}
           </button>
-          <h2>{book.title}</h2>
+          <h2>{reading.book.title}</h2>
           <div className="details">
             <div>
               <h3>{m.chapters}</h3>
               <ol>
-                {shownChapters.map((ch, i) => (
+                {shownChapters?.map((ch, i) => (
                   <li key={i}>{ch}</li>
                 ))}
               </ol>
-              {moreChapters && (
+              {reading.visibleChapterCount < reading.chapters.length && (
                 <button
                   disabled={!scope || busy}
-                  onClick={() => setVisibleChapterCount((count) => count + CHAPTERS_PAGE_SIZE)}
+                  onClick={() => setReading({ ...reading, visibleChapterCount: reading.visibleChapterCount + CHAPTERS_PAGE_SIZE })}
                 >
                   {m.more}
                 </button>
@@ -192,16 +185,16 @@ export function NovelLibrary({
               <button disabled={!scope || busy} onClick={extract}>
                 {m.extract}
               </button>
-              {cast && (
+              {reading.cast && (
                 <ul>
-                  {cast.map((c, i) => (
+                  {reading.cast.map((c, i) => (
                     <li key={i}>
                       <strong>{c.name}</strong> {c.description}
                     </li>
                   ))}
                 </ul>
               )}
-              {cast && !cast.length && <p>{m.noCast}</p>}
+              {reading.cast && !reading.cast.length && <p>{m.noCast}</p>}
             </div>
           </div>
         </section>
