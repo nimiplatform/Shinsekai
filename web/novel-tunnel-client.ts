@@ -128,6 +128,7 @@ async function readErrorDetails(response: Response): Promise<{ code: string; mes
 }
 
 function classifyErrorKind(status: number, code: string): NovelTunnelErrorKind {
+  if (status === 502 && code === 'novel.cast_extract_failed') return 'failed';
   if (status === 502 || status === 503 || status === 504 || code === 'TUNNEL_UNAVAILABLE' || code === 'tunnel_unavailable') {
     return 'unavailable';
   }

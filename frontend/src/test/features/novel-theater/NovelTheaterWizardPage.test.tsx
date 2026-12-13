@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NovelTheaterWizardPage } from "../../../features/novel-theater/NovelTheaterWizardPage";
+import { PlatformRequestError } from "../../../shared/platform/errors";
 import { I18nProvider } from "../../../shared/i18n";
 
 const mocks = vi.hoisted(() => ({
@@ -93,6 +94,46 @@ describe("NovelTheaterWizardPage", () => {
       historyPath: "h/novel-1.json",
       templateId: "",
     });
+  });
+
+  it("offers the main slot for a failed extraction and keeps manual casting when the model changes", async () => {
+    mocks.extractNovelCast.mockRejectedValueOnce(
+      new PlatformRequestError("Unavailable", 502, "novel.cast_extract_failed", { reason: "ai-provider-unavailable" }),
+    );
+    renderWizard({ saveSession: vi.fn() });
+    await screen.findByText("Chapter 1 Dawn");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add binding" }));
+    fireEvent.change(screen.getByLabelText("Novel character 1"), { target: { value: "Mira" } });
+    fireEvent.click(screen.getByRole("button", { name: "AI extract cast" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Choose an available model");
+    expect(alert.querySelector("nimi-model-pill")).toHaveAttribute("slot-id", "main");
+    const changeModel = (slotId: string) => {
+      act(() => {
+        window.dispatchEvent(new CustomEvent("nimi:slot-change", { detail: { slotId } }));
+      });
+    };
+    changeModel("other");
+    expect(alert).toBeVisible();
+    changeModel("main");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.getByDisplayValue("Mira")).toBeVisible();
+    expect(mocks.extractNovelCast).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not turn a missing document into a model error", async () => {
+    mocks.extractNovelCast.mockRejectedValueOnce(new Error("Document not found"));
+    renderWizard({ saveSession: vi.fn() });
+    await screen.findByText("Chapter 1 Dawn");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI extract cast" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector("nimi-model-pill")).toBeNull();
+    act(() => {
+      window.dispatchEvent(new CustomEvent("nimi:slot-change", { detail: { slotId: "main" } }));
+    });
+    expect(alert).toHaveTextContent("Document not found");
   });
 
   it("creates a character from the selected book, then saves a playable project without starting a chat", async () => {

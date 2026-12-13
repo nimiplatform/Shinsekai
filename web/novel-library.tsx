@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { NimiAppScope, NimiShellTunnelStatus } from '@nimiplatform/app-shell';
+import { getNimiShell, type NimiAppScope, type NimiShellTunnelStatus } from '@nimiplatform/app-shell';
 import {
   CHAPTERS_PAGE_SIZE,
   NOVELS_PAGE_SIZE,
@@ -35,15 +35,13 @@ export function NovelLibrary({
   const [unavailable, setUnavailable] = useState(false);
   const [reading, setReading] = useState<NovelReading | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ message: string; cast: boolean } | null>(null);
   const active = useRef<AbortController | null>(null);
-  const modelError = useRef(false);
 
   useEffect(() => {
     function clearModelError(event: Event) {
-      if ((event as CustomEvent<{ slotId: string }>).detail.slotId === 'main' && modelError.current) {
-        modelError.current = false;
-        setError('');
+      if ((event as CustomEvent<{ slotId: string }>).detail.slotId === 'main') {
+        setError(current => current?.cast ? null : current);
       }
     }
     window.addEventListener('nimi:slot-change', clearModelError);
@@ -56,9 +54,8 @@ export function NovelLibrary({
     const ctrl = new AbortController();
     active.current = ctrl;
     const signal = AbortSignal.any([scope.signal, ctrl.signal]);
-    modelError.current = false;
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       await action(signal);
     } catch (err) {
@@ -66,8 +63,8 @@ export function NovelLibrary({
         if (err instanceof NovelTunnelError && err.kind === 'unavailable') {
           setUnavailable(true);
         }
-        modelError.current = kind === 'extract' && err instanceof NovelTunnelError && err.kind === 'failed';
-        setError(describeError(err));
+        const cast = kind === 'extract' && err instanceof NovelTunnelError && err.code === 'novel.cast_extract_failed';
+        setError({ message: cast ? m.castFailed : describeError(err), cast });
       }
     } finally {
       if (!signal.aborted) setBusy(false);
@@ -200,7 +197,16 @@ export function NovelLibrary({
         </section>
       )}
       {busy && <p role="status">{m.working}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div role="alert">
+          {error.message}
+          {error.cast && (
+            <button type="button" onClick={() => getNimiShell()?.openCenter({ section: 'models', slotId: 'main' })}>
+              {m.chooseModel}
+            </button>
+          )}
+        </div>
+      )}
     </main>
   );
 }

@@ -171,6 +171,13 @@ test('DC2 tunnel client maps 503/502/403/404/500 responses and respects AbortSig
 
   const cases = [
     {
+      status: 502,
+      body: JSON.stringify({ errorCode: 'novel.cast_extract_failed', error: 'ai-provider-unavailable' }),
+      contentType: 'application/json',
+      expectedKind: 'failed',
+      expectedCode: 'novel.cast_extract_failed',
+    },
+    {
       status: 503,
       body: JSON.stringify({
         error: 'tunnel_unavailable',

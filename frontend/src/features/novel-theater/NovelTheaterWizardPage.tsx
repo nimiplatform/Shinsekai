@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Sparkles, Trash2, Upload } from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import { backgroundsQueryKey, listBackgrounds } from "../../entities/background/repository";
 import { charactersQueryKey, listCharacters } from "../../entities/character/repository";
 import { chatQueryKey, conversationsQueryKey, launchChat } from "../../entities/chat/repository";
@@ -28,6 +28,7 @@ import type { ChatInitializationService } from "../chat-startup/useChatInitializ
 import { useMobileAccessPreference } from "../mobile-access/useMobileAccessPreference";
 import { ProjectCharacterDialog } from "../character-editor/ProjectCharacterDialog";
 import { CastMappingTable, candidatesToCastRows, rowsToCastBindings, type CastMappingRow } from "./CastMappingTable";
+import { NovelCastToolbar } from "./NovelCastToolbar";
 import { NovelNameModeField, hasDuplicateCastTargets } from "./NovelNameModeField";
 import "./NovelTheaterWizardPage.css";
 
@@ -315,33 +316,19 @@ export function NovelTheaterWizardPage({
 
       {step === 2 ? (
         <>
-          <div className="novel-wizard__toolbar">
-            <div>
-              <h3>{t("novel.wizard.castTitle")}</h3>
-              <p className="novel-wizard__hint">
-                {activeDetail ? `${t("novel.wizard.selectedDoc", { title: activeDetail.manifest.title })} · ` : ""}
-                {t("novel.wizard.castHint")}
-              </p>
-            </div>
-            <Button
-              disabled={!activeDocId || extractMutation.isPending}
-              icon={<Sparkles aria-hidden className="button__icon" />}
-              onClick={() => {
-                setErrorText("");
-                extractMutation.mutate(activeDocId, {
-                  onSuccess(result) {
-                    setCastRows(candidatesToCastRows(result.characters));
-                  },
-                  onError(error) {
-                    setErrorText(formatPlatformError(error, t));
-                  },
-                });
-              }}
-              type="button"
-            >
-              {extractMutation.isPending ? t("novel.wizard.extractingCast") : t("novel.wizard.extractCast")}
-            </Button>
-          </div>
+          <NovelCastToolbar
+            title={activeDetail?.manifest.title}
+            disabled={!activeDocId}
+            pending={extractMutation.isPending}
+            error={extractMutation.error}
+            resetModelError={saveSession ? extractMutation.reset : undefined}
+            onExtract={() => {
+              setErrorText("");
+              extractMutation.mutate(activeDocId, {
+                onSuccess: (result) => setCastRows(candidatesToCastRows(result.characters)),
+              });
+            }}
+          />
 
           <NovelNameModeField
             disabled={launching}

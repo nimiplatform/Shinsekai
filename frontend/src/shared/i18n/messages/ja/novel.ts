@@ -21,6 +21,7 @@ export const novelJaMessages = {
   "novel.wizard.castHint":
     "小説の登場人物をローカルの立ち絵・音声キャラクターに紐付けます。未紐付けとナレーションは純テキスト対話になります。",
   "novel.wizard.extractCast": "AI で主要人物を抽出",
+  "novel.wizard.modelUnavailable": "利用できるモデルを選んで、もう一度登場人物を抽出してください。",
   "novel.wizard.extractingCast": "主要人物を抽出中…",
   "novel.wizard.skipCasting": "配役をスキップ（純対話モード）",
   "novel.wizard.skipCastingDirect": "ワンクリックで配役をスキップして開始",

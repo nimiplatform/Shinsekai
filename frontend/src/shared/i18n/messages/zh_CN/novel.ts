@@ -19,6 +19,7 @@ export const novelZhCNMessages = {
   "novel.wizard.castTitle": "选角映射（可选）",
   "novel.wizard.castHint": "把小说角色绑定到本地立绘/配音角色，未绑定的角色与旁白将以纯文字对话演绎。",
   "novel.wizard.extractCast": "AI 提取主要角色",
+  "novel.wizard.modelUnavailable": "请选择可用模型，再提取主要角色。",
   "novel.wizard.extractingCast": "正在提取主要角色…",
   "novel.wizard.skipCasting": "跳过选角（纯对话演绎）",
   "novel.wizard.skipCastingDirect": "一键跳过选角直接开演",

@@ -38,15 +38,24 @@ export default defineConfig(({ command, mode }) => {
               transformIndexHtml: {
                 order: "pre" as const,
                 async handler(html: string) {
-                  const { parseAppManifestV2, projectShellBootstrapFromManifest } = await import("@nimiplatform/app-tools/vite");
+                  const { parseAppManifestV2, projectShellBootstrapFromManifest } =
+                    await import("@nimiplatform/app-tools/vite");
                   const { serializeSafeJsonForScript } = await import("@nimiplatform/app-tools/web");
-                  const manifest = parseAppManifestV2(readFileSync(new URL("../nimi.app.yaml", import.meta.url), "utf8"));
+                  const manifest = parseAppManifestV2(
+                    readFileSync(new URL("../nimi.app.yaml", import.meta.url), "utf8"),
+                  );
                   return {
                     html: html.replace("/src/main.tsx", "/src/nimi-entry.tsx"),
-                    tags: [{
-                      tag: "script", attrs: { type: "application/json", id: "nimi-shell-bootstrap" }, injectTo: "head" as const,
-                      children: serializeSafeJsonForScript(projectShellBootstrapFromManifest(manifest, { carrier: "native" })),
-                    }],
+                    tags: [
+                      {
+                        tag: "script",
+                        attrs: { type: "application/json", id: "nimi-shell-bootstrap" },
+                        injectTo: "head" as const,
+                        children: serializeSafeJsonForScript(
+                          projectShellBootstrapFromManifest(manifest, { carrier: "native" }),
+                        ),
+                      },
+                    ],
                   };
                 },
               },

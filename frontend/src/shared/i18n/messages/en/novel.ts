@@ -20,6 +20,7 @@ export const novelEnMessages = {
   "novel.wizard.castHint":
     "Bind book characters to local sprites/voices. Unbound characters and narration play as pure text dialogue.",
   "novel.wizard.extractCast": "AI extract cast",
+  "novel.wizard.modelUnavailable": "Choose an available model, then extract the cast again.",
   "novel.wizard.extractingCast": "Extracting main characters…",
   "novel.wizard.skipCasting": "Skip casting (pure dialogue)",
   "novel.wizard.skipCastingDirect": "Skip casting & start now",
