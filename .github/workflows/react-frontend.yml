@@ -109,4 +109,4 @@ jobs:
             frontend/coverage
 
       - name: Build
-        run: pnpm build
+        run: pnpm exec vite build

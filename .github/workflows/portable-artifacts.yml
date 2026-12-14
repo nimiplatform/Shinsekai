@@ -79,6 +79,7 @@ concurrency:
 
 jobs:
   plan:
+    if: github.event_name == 'workflow_dispatch' || github.repository != 'nimiplatform/Shinsekai'
     name: Plan matrix
     runs-on: ubuntu-latest
     outputs:
